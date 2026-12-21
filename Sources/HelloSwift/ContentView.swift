@@ -1,10 +1,21 @@
 import SwiftUI
 import Charts
+import Combine
 
 struct ContentView: View {
     @State private var isWorkDay = false
     @State private var calculusRemaining = 60 * 60
     @State private var linearAlgebraRemaining = 60 * 60
+
+    /// 計時狀態提升到父層：現在跑哪一科、什麼時候結束。
+    /// 用結束時間反推剩餘秒數，鎖屏或切 app 回來第一個 tick 就校正，
+    /// 不會因為背景期間沒 tick 而少算。兩科同時只能跑一科。
+    @State private var runningSubject: Subject?
+    @State private var endDate: Date?
+
+    /// 完成次數，當 sensoryFeedback 的觸發器；lastFinishedSubject 用來顯示換科提示。
+    @State private var completionCount = 0
+    @State private var lastFinishedSubject: Subject?
 
     /// 手動對調今日順序的覆寫開關，只影響今天這次開啟，不保存。
     @State private var orderSwapped = false
@@ -16,6 +27,14 @@ struct ContentView: View {
     @AppStorage("studyRecords") private var recordsJSON = "{}"
     @State private var records: [String: StudyRecord] = [:]
     @State private var loaded = false
+
+    /// 休息日日期字串（yyyy-MM-dd）陣列的 JSON，和讀書紀錄分開存，
+    /// 不動 StudyRecord 結構，舊紀錄才不會解碼失敗。
+    @AppStorage("restDays") private var restDaysJSON = "[]"
+    @State private var restDaySet: Set<String> = []
+    @State private var isRestDayToday = false
+
+    private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     private var studiedSeconds: Int {
         2 * 60 * 60 - calculusRemaining - linearAlgebraRemaining
@@ -68,14 +87,131 @@ struct ContentView: View {
             return DayStat(id: key,
                            label: weekdayLabels[weekday - 1],
                            minutes: total / 60,
-                           isToday: offset == 0)
+                           isToday: offset == 0,
+                           isRestDay: restDaySet.contains(key))
         }
     }
+
+    // MARK: - 計時控制
+
+    private func remaining(for subject: Subject) -> Int {
+        subject == .calculus ? calculusRemaining : linearAlgebraRemaining
+    }
+
+    private func setRemaining(_ value: Int, for subject: Subject) {
+        let clamped = min(60 * 60, max(0, value))
+        if subject == .calculus {
+            calculusRemaining = clamped
+        } else {
+            linearAlgebraRemaining = clamped
+        }
+    }
+
+    private func name(for subject: Subject) -> String {
+        subject == .calculus ? "微積分" : "線性代數"
+    }
+
+    private func notificationID(for subject: Subject) -> String {
+        subject == .calculus ? "study-timer-calculus" : "study-timer-linear-algebra"
+    }
+
+    /// 把正在跑的那科剩餘秒數固定下來並停掉（暫停、或切換到另一科前用）。
+    private func freezeRunning() {
+        guard let subject = runningSubject, let end = endDate else { return }
+        setRemaining(Int(end.timeIntervalSinceNow.rounded()), for: subject)
+        NotificationManager.cancel(identifier: notificationID(for: subject))
+        runningSubject = nil
+        endDate = nil
+    }
+
+    private func start(_ subject: Subject) {
+        if runningSubject != nil {
+            freezeRunning()
+        }
+        var seconds = remaining(for: subject)
+        if seconds == 0 {
+            seconds = 60 * 60
+            setRemaining(seconds, for: subject)
+        }
+        runningSubject = subject
+        endDate = Date().addingTimeInterval(Double(seconds))
+        lastFinishedSubject = nil
+        NotificationManager.requestAuthorization()
+        NotificationManager.schedule(subjectName: name(for: subject),
+                                     seconds: seconds,
+                                     identifier: notificationID(for: subject))
+    }
+
+    private func toggle(_ subject: Subject) {
+        if runningSubject == subject {
+            freezeRunning()
+        } else {
+            start(subject)
+        }
+    }
+
+    private func reset(_ subject: Subject) {
+        if runningSubject == subject {
+            NotificationManager.cancel(identifier: notificationID(for: subject))
+            runningSubject = nil
+            endDate = nil
+        }
+        setRemaining(60 * 60, for: subject)
+    }
+
+    /// 手動補登／修正：delta 是剩餘秒數增減量，clamp 在 0...3600。
+    /// 該科正在跑的話，結束時間和通知一起平移。
+    private func adjust(_ subject: Subject, by delta: Int) {
+        let newRemaining = min(60 * 60, max(0, remaining(for: subject) + delta))
+        setRemaining(newRemaining, for: subject)
+        guard runningSubject == subject else { return }
+        if newRemaining == 0 {
+            finish(subject)
+        } else {
+            endDate = Date().addingTimeInterval(Double(newRemaining))
+            NotificationManager.schedule(subjectName: name(for: subject),
+                                         seconds: newRemaining,
+                                         identifier: notificationID(for: subject))
+        }
+    }
+
+    /// 一科跑完（自然歸零或補登到歸零）：停計時、取消通知、震動、顯示換科提示。
+    private func finish(_ subject: Subject) {
+        NotificationManager.cancel(identifier: notificationID(for: subject))
+        runningSubject = nil
+        endDate = nil
+        completionCount += 1
+        lastFinishedSubject = subject
+    }
+
+    /// 每秒 tick：用結束時間重算剩餘秒數，歸零就完成。
+    private func tick() {
+        guard let subject = runningSubject, let end = endDate else { return }
+        let seconds = Int(end.timeIntervalSinceNow.rounded())
+        if seconds <= 0 {
+            setRemaining(0, for: subject)
+            finish(subject)
+        } else {
+            setRemaining(seconds, for: subject)
+        }
+    }
+
+    private var finishHintText: String? {
+        guard let finished = lastFinishedSubject, !allDone else { return nil }
+        let next = finished == .calculus ? "線性代數" : "微積分"
+        return "\(name(for: finished))完成，換\(next)"
+    }
+
+    // MARK: - 紀錄保存
 
     private func loadRecords() {
         guard !loaded else { return }
         records = (try? JSONDecoder().decode([String: StudyRecord].self,
                                              from: Data(recordsJSON.utf8))) ?? [:]
+        let restDays = (try? JSONDecoder().decode([String].self,
+                                                  from: Data(restDaysJSON.utf8))) ?? []
+        restDaySet = Set(restDays)
+        isRestDayToday = restDaySet.contains(dateKey(for: Date()))
         loaded = true
         if let today = records[dateKey(for: Date())] {
             calculusRemaining = max(0, 60 * 60 - today.calculusSeconds)
@@ -95,13 +231,33 @@ struct ContentView: View {
         }
     }
 
+    private func saveRestDayToday() {
+        guard loaded else { return }
+        let key = dateKey(for: Date())
+        if isRestDayToday {
+            restDaySet.insert(key)
+        } else {
+            restDaySet.remove(key)
+        }
+        if let data = try? JSONEncoder().encode(Array(restDaySet).sorted()),
+           let text = String(data: data, encoding: .utf8) {
+            restDaysJSON = text
+        }
+    }
+
+    // MARK: - 畫面
+
     private var calculusCard: some View {
         SubjectCard(title: "微積分",
                     subtitle: "Stewart 微積分 · 60 分鐘",
                     systemImage: "function",
                     progressPlaceholder: "目前進度，如 Stewart 11.8",
-                    remainingSeconds: $calculusRemaining,
-                    progress: $calculusProgress)
+                    remainingSeconds: calculusRemaining,
+                    isRunning: runningSubject == .calculus,
+                    progress: $calculusProgress,
+                    onToggle: { toggle(.calculus) },
+                    onReset: { reset(.calculus) },
+                    onAdjust: { adjust(.calculus, by: $0) })
     }
 
     private var linearAlgebraCard: some View {
@@ -109,8 +265,12 @@ struct ContentView: View {
                     subtitle: "《基礎線性代數》 · 60 分鐘",
                     systemImage: "square.grid.3x3.fill",
                     progressPlaceholder: "目前進度，如 第 2 章 p.28",
-                    remainingSeconds: $linearAlgebraRemaining,
-                    progress: $linearAlgebraProgress)
+                    remainingSeconds: linearAlgebraRemaining,
+                    isRunning: runningSubject == .linearAlgebra,
+                    progress: $linearAlgebraProgress,
+                    onToggle: { toggle(.linearAlgebra) },
+                    onReset: { reset(.linearAlgebra) },
+                    onAdjust: { adjust(.linearAlgebra, by: $0) })
     }
 
     var body: some View {
@@ -141,6 +301,9 @@ struct ContentView: View {
                     .background(Color.accentColor.opacity(0.15),
                                 in: RoundedRectangle(cornerRadius: 16))
 
+                Toggle("今日休息日", isOn: $isRestDayToday)
+                    .padding(.horizontal, 4)
+
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
                         Text("今日進度")
@@ -149,6 +312,10 @@ struct ContentView: View {
                         if allDone {
                             Label("今日完成", systemImage: "checkmark.circle.fill")
                                 .foregroundStyle(.green)
+                                .font(.headline)
+                        } else if isRestDayToday {
+                            Label("休息日，不計缺席", systemImage: "moon.zzz.fill")
+                                .foregroundStyle(.secondary)
                                 .font(.headline)
                         } else {
                             Text("已讀 \(studiedSeconds / 60) / 120 分鐘")
@@ -159,6 +326,11 @@ struct ContentView: View {
                     ProgressView(value: Double(studiedSeconds),
                                  total: Double(2 * 60 * 60))
                         .tint(.green)
+                    if let hint = finishHintText {
+                        Label(hint, systemImage: "arrow.right.circle.fill")
+                            .foregroundStyle(.green)
+                            .font(.subheadline)
+                    }
                 }
 
                 HStack {
@@ -186,7 +358,9 @@ struct ContentView: View {
                     Chart(lastSevenDays) { day in
                         BarMark(x: .value("星期", day.label),
                                 y: .value("分鐘", day.minutes))
-                            .foregroundStyle(day.isToday ? Color.green : Color.accentColor)
+                            .foregroundStyle(day.isRestDay ? Color.gray
+                                             : day.isToday ? Color.green
+                                             : Color.accentColor)
                     }
                     .chartYScale(domain: 0...120)
                     .frame(height: 160)
@@ -198,7 +372,10 @@ struct ContentView: View {
             .padding()
         }
         .onAppear { loadRecords() }
+        .onReceive(timer) { _ in tick() }
         .onChange(of: calculusRemaining) { _, _ in saveToday() }
         .onChange(of: linearAlgebraRemaining) { _, _ in saveToday() }
+        .onChange(of: isRestDayToday) { _, _ in saveRestDayToday() }
+        .sensoryFeedback(.success, trigger: completionCount)
     }
 }

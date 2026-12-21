@@ -1,7 +1,14 @@
 import Foundation
 
+/// 兩科的識別，計時狀態用它表示「現在跑的是哪一科」。
+enum Subject {
+    case calculus
+    case linearAlgebra
+}
+
 /// 一天的讀書紀錄：兩科各讀了幾秒。
 /// Codable 讓它能轉成 JSON 存進 @AppStorage，也能轉回來。
+/// 注意：不要改這個結構的欄位，舊版存的 JSON 會解碼失敗；新資料另外存。
 struct StudyRecord: Codable {
     var calculusSeconds: Int
     var linearAlgebraSeconds: Int
@@ -13,4 +20,5 @@ struct DayStat: Identifiable {
     let label: String   // 星期，如 "一"
     let minutes: Int    // 當天總分鐘數
     let isToday: Bool
+    let isRestDay: Bool // 休息日柱子用灰色，和「沒讀」區分
 }
