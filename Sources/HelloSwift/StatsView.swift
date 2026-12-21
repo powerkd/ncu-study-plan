@@ -6,6 +6,9 @@ import SwiftUI
 struct StatsView: View {
     let records: [String: StudyRecord]
     let restDaySet: Set<String>
+    /// 兩科顯示名稱（可自訂，父層已套用空值 fallback）。
+    var calculusName: String = "微積分"
+    var linearAlgebraName: String = "線性代數"
     let onImport: (BackupData) -> Void
 
     /// 顯示哪個月：0 = 本月、-1 = 上月、1 = 下月。
@@ -248,10 +251,10 @@ struct StatsView: View {
             .frame(height: 12)
             .clipShape(RoundedRectangle(cornerRadius: 6))
             HStack {
-                Label("微積分 \(calculusMinutes) 分鐘", systemImage: "function")
+                Label("\(calculusName) \(calculusMinutes) 分鐘", systemImage: "function")
                     .foregroundStyle(Color.accentColor)
                 Spacer()
-                Label("線性代數 \(linearAlgebraMinutes) 分鐘",
+                Label("\(linearAlgebraName) \(linearAlgebraMinutes) 分鐘",
                       systemImage: "square.grid.3x3.fill")
                     .foregroundStyle(Color.orange)
             }

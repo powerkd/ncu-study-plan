@@ -35,6 +35,21 @@ struct ContentView: View {
     /// 手動對調今日順序的覆寫開關，只影響今天這次開啟，不保存。
     @State private var orderSwapped = false
 
+    /// 科目顯示名稱設定（保守版科目可設定）：空字串 = 用預設名。
+    /// 每日分鐘數牽動計時與紀錄語意，這版先固定各 60 分鐘。
+    @AppStorage("calculusName") private var calculusNameSetting = ""
+    @AppStorage("linearAlgebraName") private var linearAlgebraNameSetting = ""
+
+    private var calculusName: String {
+        let trimmed = calculusNameSetting.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? "微積分" : trimmed
+    }
+
+    private var linearAlgebraName: String {
+        let trimmed = linearAlgebraNameSetting.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? "線性代數" : trimmed
+    }
+
     /// 每科目前進度文字，存在偏好設定裡，關掉 app 還在。
     @AppStorage("calculusProgress") private var calculusProgress = ""
     @AppStorage("linearAlgebraProgress") private var linearAlgebraProgress = ""
@@ -79,8 +94,8 @@ struct ContentView: View {
 
     private var orderText: String {
         calculusFirst
-            ? "今日順序：微積分 → 線性代數"
-            : "今日順序：線性代數 → 微積分"
+            ? "今日順序：\(calculusName) → \(linearAlgebraName)"
+            : "今日順序：\(linearAlgebraName) → \(calculusName)"
     }
 
     // MARK: - 班表判定
@@ -157,7 +172,7 @@ struct ContentView: View {
     }
 
     private func name(for subject: Subject) -> String {
-        subject == .calculus ? "微積分" : "線性代數"
+        subject == .calculus ? calculusName : linearAlgebraName
     }
 
     private func notificationID(for subject: Subject) -> String {
@@ -247,7 +262,7 @@ struct ContentView: View {
 
     private var finishHintText: String? {
         guard let finished = lastFinishedSubject, !allDone else { return nil }
-        let next = finished == .calculus ? "線性代數" : "微積分"
+        let next = name(for: finished == .calculus ? .linearAlgebra : .calculus)
         return "\(name(for: finished))完成，換\(next)"
     }
 
@@ -354,14 +369,16 @@ struct ContentView: View {
             weeklyScheduleJSON = text
         }
         NotificationManager.rescheduleStartReminders(enabled: startReminderEnabled,
-                                                     weeklySchedule: weeklySchedule)
+                                                     weeklySchedule: weeklySchedule,
+                                                     calculusName: calculusName,
+                                                     linearAlgebraName: linearAlgebraName)
     }
 
     // MARK: - 畫面
 
     private var calculusCard: some View {
-        SubjectCard(title: "微積分",
-                    subtitle: "Stewart 微積分 · 60 分鐘",
+        SubjectCard(title: calculusName,
+                    subtitle: "60 分鐘",
                     systemImage: "function",
                     progressPlaceholder: "目前進度，如 Stewart 11.8",
                     remainingSeconds: calculusRemaining,
@@ -373,8 +390,8 @@ struct ContentView: View {
     }
 
     private var linearAlgebraCard: some View {
-        SubjectCard(title: "線性代數",
-                    subtitle: "《基礎線性代數》 · 60 分鐘",
+        SubjectCard(title: linearAlgebraName,
+                    subtitle: "60 分鐘",
                     systemImage: "square.grid.3x3.fill",
                     progressPlaceholder: "目前進度，如 第 2 章 p.28",
                     remainingSeconds: linearAlgebraRemaining,
@@ -395,7 +412,7 @@ struct ContentView: View {
                     Text("通訊所讀書計畫")
                         .font(.largeTitle)
                         .fontWeight(.bold)
-                    Text("每天 2 小時，微積分＋線性代數")
+                    Text("每天 2 小時，\(calculusName)＋\(linearAlgebraName)")
                         .foregroundStyle(.secondary)
                 }
 
@@ -534,7 +551,14 @@ struct ContentView: View {
 
                 StatsView(records: records,
                           restDaySet: restDaySet,
+                          calculusName: calculusName,
+                          linearAlgebraName: linearAlgebraName,
                           onImport: applyImport)
+
+                ExamView(calculusName: calculusName,
+                         linearAlgebraName: linearAlgebraName,
+                         calculusNameSetting: $calculusNameSetting,
+                         linearAlgebraNameSetting: $linearAlgebraNameSetting)
             }
             .padding()
         }
@@ -546,7 +570,15 @@ struct ContentView: View {
         .onChange(of: weeklySchedule) { _, _ in saveWeeklySchedule() }
         .onChange(of: startReminderEnabled) { _, enabled in
             NotificationManager.rescheduleStartReminders(enabled: enabled,
-                                                         weeklySchedule: weeklySchedule)
+                                                         weeklySchedule: weeklySchedule,
+                                                         calculusName: calculusName,
+                                                         linearAlgebraName: linearAlgebraName)
+        }
+        .onChange(of: calculusNameSetting) { _, _ in
+            if startReminderEnabled { saveWeeklySchedule() }
+        }
+        .onChange(of: linearAlgebraNameSetting) { _, _ in
+            if startReminderEnabled { saveWeeklySchedule() }
         }
         .sensoryFeedback(.success, trigger: completionCount)
     }

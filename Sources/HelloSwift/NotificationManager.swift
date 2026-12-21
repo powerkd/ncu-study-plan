@@ -42,7 +42,9 @@ enum NotificationManager {
     /// weeklySchedule 長度 7、index 0 = 週一，true = 打工日（23:00 提醒），
     /// false = 沒打工（20:00 提醒）。enabled 為 false 時全部移除。
     /// 每次呼叫先清掉全部舊的 start-reminder-* 再重排，班表改了不會殘留。
-    static func rescheduleStartReminders(enabled: Bool, weeklySchedule: [Bool]) {
+    static func rescheduleStartReminders(enabled: Bool, weeklySchedule: [Bool],
+                                         calculusName: String = "微積分",
+                                         linearAlgebraName: String = "線性代數") {
         let center = UNUserNotificationCenter.current()
         // identifier 用 Calendar weekday（1 = 週日 … 7 = 週六）
         let identifiers = (1...7).map { "start-reminder-\($0)" }
@@ -56,8 +58,8 @@ enum NotificationManager {
             let content = UNMutableNotificationContent()
             content.title = "讀書時間到"
             content.body = isWorkDay
-                ? "今晚 23:00–01:00，微積分＋線性代數各 1 小時"
-                : "今晚 20:00–22:00，微積分＋線性代數各 1 小時"
+                ? "今晚 23:00–01:00，\(calculusName)＋\(linearAlgebraName)各 1 小時"
+                : "今晚 20:00–22:00，\(calculusName)＋\(linearAlgebraName)各 1 小時"
             content.sound = .default
 
             var components = DateComponents()

@@ -21,6 +21,24 @@ struct BackupData: Codable {
     var restDays: [String]
 }
 
+/// 弱點清單的一項：哪一科、弱點內容、是否已解決。
+/// subject 存新增當下的科目顯示名稱（如「微積分」），改科目名稱後舊項目保留舊標籤。
+struct WeakPoint: Codable, Identifiable {
+    var id: UUID
+    var subject: String
+    var text: String
+    var isResolved: Bool
+}
+
+/// 一次考卷成績：日期（yyyy-MM-dd）、科目顯示名稱、分數（0–100）、備註。
+struct ExamScore: Codable, Identifiable {
+    var id: UUID
+    var date: String
+    var subject: String
+    var score: Int
+    var note: String
+}
+
 /// 近 7 天長條圖的一根柱子。
 struct DayStat: Identifiable {
     let id: String      // 日期字串，如 "2026-12-21"
