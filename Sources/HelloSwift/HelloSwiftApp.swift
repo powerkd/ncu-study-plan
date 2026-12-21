@@ -6,9 +6,22 @@ import SwiftUI
 @main
 #endif
 struct HelloSwiftApp: App {
+    /// 外觀模式：system = 跟隨系統、light = 淺色、dark = 深色。
+    /// ContentView 的切換 Picker 寫同一個 key，這裡讀來套用全域。
+    @AppStorage("appearanceMode") private var appearanceMode = "system"
+
+    private var preferredColorScheme: ColorScheme? {
+        switch appearanceMode {
+        case "light": return .light
+        case "dark": return .dark
+        default: return nil
+        }
+    }
+
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .preferredColorScheme(preferredColorScheme)
         }
     }
 }

@@ -14,6 +14,10 @@ struct ContentView: View {
     /// 開始提醒開關（預設關，開啟時才要通知權限並排每週提醒）。
     @AppStorage("startReminderEnabled") private var startReminderEnabled = false
 
+    /// 外觀模式：system = 跟隨系統、light = 淺色、dark = 深色。
+    /// HelloSwiftApp 讀同一個 key 套用 preferredColorScheme。
+    @AppStorage("appearanceMode") private var appearanceMode = "system"
+
     /// 今日拆段（簡化版）：開關＋兩段自填文字，只影響今天顯示，不保存。
     @State private var splitEnabled = false
     @State private var splitFirstText = ""
@@ -407,6 +411,14 @@ struct ContentView: View {
                     Text("每天 2 小時，\(calculusName)＋\(linearAlgebraName)")
                         .foregroundStyle(.secondary)
                 }
+
+                Picker("外觀", selection: $appearanceMode) {
+                    Label("跟隨系統", systemImage: "circle.lefthalf.filled").tag("system")
+                    Label("淺色", systemImage: "sun.max.fill").tag("light")
+                    Label("深色", systemImage: "moon.fill").tag("dark")
+                }
+                .pickerStyle(.segmented)
+                .accessibilityLabel("外觀模式")
 
                 Picker("今天", selection: $workOverride) {
                     Text("依班表").tag(0)
