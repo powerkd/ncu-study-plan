@@ -44,8 +44,7 @@ struct StatsView: View {
 
     /// 月初空白格數：週一起算，1 號是週幾就空幾格。
     private var leadingBlanks: Int {
-        let weekday = calendar.component(.weekday, from: displayedMonthStart)
-        return (weekday + 5) % 7
+        StudyLogic.scheduleIndex(for: displayedMonthStart, calendar: calendar)
     }
 
     private func dateKey(year: Int, month: Int, day: Int) -> String {
@@ -149,6 +148,7 @@ struct StatsView: View {
             } label: {
                 Image(systemName: "chevron.left")
             }
+            .accessibilityLabel("上個月")
             Spacer()
             Text("\(displayedYear) 年 \(displayedMonth) 月")
                 .font(.headline)
@@ -159,6 +159,7 @@ struct StatsView: View {
                 Image(systemName: "chevron.right")
             }
             .disabled(monthOffset >= 0)
+            .accessibilityLabel("下個月")
         }
     }
 
@@ -176,6 +177,7 @@ struct StatsView: View {
                     if index < leadingBlanks {
                         Color.clear
                             .frame(height: 40)
+                            .accessibilityHidden(true)
                     } else {
                         dayCell(day: index - leadingBlanks + 1)
                     }
@@ -220,6 +222,10 @@ struct StatsView: View {
                     .stroke(Color.green, lineWidth: 2)
             }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(
+            "\(displayedMonth) 月 \(day) 日\(isToday ? "，今天" : "")，"
+            + (isRest ? "休息日" : minutes > 0 ? "讀了 \(minutes) 分鐘" : "沒有讀書紀錄"))
     }
 
     private var monthStats: some View {
@@ -253,10 +259,12 @@ struct StatsView: View {
             HStack {
                 Label("\(calculusName) \(calculusMinutes) 分鐘", systemImage: "function")
                     .foregroundStyle(Color.accentColor)
+                    .accessibilityLabel("\(calculusName)本月 \(calculusMinutes) 分鐘")
                 Spacer()
                 Label("\(linearAlgebraName) \(linearAlgebraMinutes) 分鐘",
                       systemImage: "square.grid.3x3.fill")
                     .foregroundStyle(Color.orange)
+                    .accessibilityLabel("\(linearAlgebraName)本月 \(linearAlgebraMinutes) 分鐘")
             }
             .font(.subheadline)
             .monospacedDigit()
@@ -307,7 +315,7 @@ struct StatsView: View {
             TextEditor(text: $importText)
                 .font(.system(.footnote, design: .monospaced))
                 .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
+                .noAutocapitalization()
                 .frame(height: 100)
                 .overlay {
                     RoundedRectangle(cornerRadius: 8)

@@ -17,6 +17,10 @@ let package = Package(
         .target(
             name: "HelloSwift",
             path: "Sources/HelloSwift"
+        ),
+        .testTarget(
+            name: "HelloSwiftTests",
+            dependencies: ["HelloSwift"]
         )
     ]
 )

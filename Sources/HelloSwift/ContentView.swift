@@ -74,17 +74,10 @@ struct ContentView: View {
         calculusRemaining == 0 && linearAlgebraRemaining == 0
     }
 
-    /// 依日期決定今天哪科先：以 2026-12-21（微積分先）為錨點，
-    /// 相差偶數天微積分先，奇數天線性代數先，逐日對調。
+    /// 依日期決定今天哪科先（錨點 2026-12-21 微積分先，逐日對調），
+    /// 純邏輯在 StudyLogic，有單元測試覆蓋。
     private var calculusFirstByDate: Bool {
-        let calendar = Calendar.current
-        let anchor = calendar.date(from: DateComponents(year: 2026, month: 12, day: 21)) ?? Date()
-        let days = calendar.dateComponents(
-            [.day],
-            from: calendar.startOfDay(for: anchor),
-            to: calendar.startOfDay(for: Date())
-        ).day ?? 0
-        return days % 2 == 0
+        StudyLogic.calculusFirst(on: Date())
     }
 
     /// 實際顯示的順序：日期決定，再套用手動對調覆寫。
@@ -100,11 +93,9 @@ struct ContentView: View {
 
     // MARK: - 班表判定
 
-    /// 今天在班表中的 index：Calendar weekday 1 = 週日 … 7 = 週六，
-    /// 換算成週一起算（週一 = 0 … 週日 = 6）。
+    /// 今天在班表中的 index（週一起算，週一 = 0 … 週日 = 6）。
     private var todayScheduleIndex: Int {
-        let weekday = Calendar.current.component(.weekday, from: Date())
-        return (weekday + 5) % 7
+        StudyLogic.scheduleIndex(for: Date())
     }
 
     /// 班表說今天是否打工。
@@ -409,6 +400,7 @@ struct ContentView: View {
                     Image(systemName: "swift")
                         .font(.system(size: 36))
                         .foregroundStyle(.tint)
+                        .accessibilityHidden(true)
                     Text("通訊所讀書計畫")
                         .font(.largeTitle)
                         .fontWeight(.bold)
@@ -499,6 +491,7 @@ struct ContentView: View {
                     }
                     .buttonStyle(.bordered)
                     .font(.subheadline)
+                    .accessibilityLabel("對調今日順序，目前\(orderText)")
                 }
 
                 if calculusFirst {

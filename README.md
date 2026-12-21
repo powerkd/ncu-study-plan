@@ -1,5 +1,7 @@
 # 通訊所讀書計畫（NCU Study Plan）
 
+[![Build](https://github.com/powerkd/ncu-study-plan/actions/workflows/build.yml/badge.svg)](https://github.com/powerkd/ncu-study-plan/actions/workflows/build.yml)
+
 一個用 SwiftUI 寫的 iPhone 讀書計畫 app，配合我考中央大學通訊工程研究所的每日讀書規則設計。
 
 ## 讀書規則
@@ -42,7 +44,15 @@
 xtool dev build
 ```
 
-看到 `Build complete!` 就代表編譯成功。專案名稱暫時保留 xtool 模板的 `HelloSwift`，確保 clone 後直接能編譯；改名列在 [ROADMAP.md](ROADMAP.md)。
+看到 `Build complete!` 就代表編譯成功。
+
+純邏輯（順序對調、weekday 換算、備份編解碼）有單元測試，在有 Swift 工具鏈的機器上跑：
+
+```bash
+swift test
+```
+
+GitHub Actions 也會在每次 push／PR 時用 macOS runner 跑 `swift build` 與 `swift test`（見上方 badge）。專案名稱暫時保留 xtool 模板的 `HelloSwift`，確保 clone 後直接能編譯；改名列在 [ROADMAP.md](ROADMAP.md)。
 
 ## 目前限制
 
@@ -63,6 +73,9 @@ Sources/HelloSwift/
   StatsView.swift              統計與備份：月曆熱力圖、本月統計、完成率、匯出／匯入
   ExamView.swift               備考內容：里程碑倒數、弱點清單、考卷成績趨勢圖、科目名稱設定
   NotificationManager.swift    本地通知：完成通知與每週開始提醒的排程與取消
+  StudyLogic.swift             純邏輯：順序逐日對調判定、weekday 換算（有單元測試）
+Tests/HelloSwiftTests/         單元測試（XCTest）
+.github/workflows/build.yml    CI：macOS runner 跑 swift build + swift test
 README.md
 ROADMAP.md                     功能清單與版本規劃
 ```

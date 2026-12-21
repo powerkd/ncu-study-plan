@@ -218,6 +218,7 @@ struct ExamView: View {
                           ? "checkmark.circle.fill" : "circle")
                         .foregroundStyle(milestone.daysLeft < 0
                                          ? Color.green : Color.secondary)
+                        .accessibilityHidden(true)
                     Text(milestone.id)
                         .monospacedDigit()
                     Text(milestone.title)
@@ -271,6 +272,10 @@ struct ExamView: View {
                                     .foregroundStyle(point.isResolved
                                                      ? Color.green : Color.secondary)
                             }
+                            .accessibilityLabel(
+                                point.isResolved
+                                    ? "把弱點「\(point.text)」標回未解決"
+                                    : "把弱點「\(point.text)」標為已解決")
                             Text(point.text)
                                 .strikethrough(point.isResolved)
                                 .foregroundStyle(point.isResolved
@@ -281,6 +286,7 @@ struct ExamView: View {
                             } label: {
                                 Image(systemName: "trash")
                             }
+                            .accessibilityLabel("刪除弱點「\(point.text)」")
                         }
                         .font(.subheadline)
                     }
@@ -347,6 +353,8 @@ struct ExamView: View {
                     } label: {
                         Image(systemName: "trash")
                     }
+                    .accessibilityLabel(
+                        "刪除 \(exam.date) \(exam.subject) \(exam.score) 分的成績")
                 }
                 .font(.subheadline)
             }

@@ -44,7 +44,7 @@
 - [x] CSV／JSON 匯出與匯入備份：ShareLink 分享 JSON／CSV，匯入貼上 JSON 合併（同日期取較大值、休息日聯集）
 - [x] 里程碑倒數：v1.5 備考內容實作（見下）
 
-## v1.5（備考內容，已實作，待編譯驗證）
+## v1.5（備考內容，已完成，2026-12-21 編譯驗證通過）
 
 - [x] 弱點清單：依科目分組記錄常犯錯誤，可切換已解決／刪除（`@AppStorage` JSON 保存）
 - [x] 考卷成績紀錄：日期（自動今天）、科目、分數 0–100、備註，Swift Charts 兩科趨勢圖，清單可刪除
@@ -58,17 +58,20 @@
 
 ## 打磨
 
+以下項目多半要能裝機實測才有意義，等 xtool Apple ID 登入修復、能簽名安裝到 iPhone 後再做：
+
 - [ ] app 改名（HelloSwift → 正式名稱）與 bundle ID 更新
 - [ ] app 圖示
 - [ ] 深色模式與主題色檢查
-- [ ] 無障礙（VoiceOver 標籤、字體放大不破版）
+- [x] 無障礙（VoiceOver 標籤：計時按鈕／剩餘時間、熱力圖格子、刪除按鈕、裝飾圖示隱藏；字體放大不破版待裝機實測）
 - [ ] Widget：主畫面顯示今日進度與今晚時段
 - [ ] Live Activity／動態島：計時中顯示剩餘時間
 - [ ] iCloud 同步：紀錄跨裝置
+- [ ] README 截圖
 
 ## 技術債
 
-- [ ] 單元測試：順序奇偶計算、紀錄編解碼、日期 key
-- [ ] CI：GitHub Actions 跑編譯與測試（macOS runner）
-- [ ] SwiftData 遷移：紀錄量變大後，從 `@AppStorage` JSON 換成 SwiftData
+- [x] 單元測試：順序奇偶計算、weekday 換算、備份 JSON 編解碼（StudyLogic 純函式＋XCTest）
+- [x] CI：GitHub Actions 跑編譯與測試（macos-15 runner，push／PR 觸發 swift build + swift test）
+- [ ] SwiftData 遷移：紀錄量變大後，從 `@AppStorage` JSON 換成 SwiftData（待裝機後評估）
 - [x] 計時器狀態在卡片對調順序時會重置 `isRunning`：v1.2 已把運行狀態提升到 ContentView，SubjectCard 改純顯示，對調順序不再中斷計時
