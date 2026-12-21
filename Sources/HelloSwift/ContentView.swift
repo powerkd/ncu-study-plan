@@ -298,6 +298,54 @@ struct ContentView: View {
         }
     }
 
+    /// 匯入備份合併：同日期兩科各取秒數較大值，休息日取聯集。
+    /// 取較大值保證今天正在計時的進度不會被舊備份蓋掉；
+    /// 若今天合併後已讀變多，剩餘秒數跟著縮短，計時中也同步平移結束時間與通知。
+    private func applyImport(_ backup: BackupData) {
+        guard loaded else { return }
+        for (key, imported) in backup.records {
+            if let existing = records[key] {
+                records[key] = StudyRecord(
+                    calculusSeconds: max(existing.calculusSeconds, imported.calculusSeconds),
+                    linearAlgebraSeconds: max(existing.linearAlgebraSeconds,
+                                              imported.linearAlgebraSeconds)
+                )
+            } else {
+                records[key] = imported
+            }
+        }
+        restDaySet.formUnion(backup.restDays)
+        isRestDayToday = restDaySet.contains(dateKey(for: Date()))
+
+        if let data = try? JSONEncoder().encode(records),
+           let text = String(data: data, encoding: .utf8) {
+            recordsJSON = text
+        }
+        if let data = try? JSONEncoder().encode(Array(restDaySet).sorted()),
+           let text = String(data: data, encoding: .utf8) {
+            restDaysJSON = text
+        }
+
+        // 今天的剩餘秒數對齊合併結果（只會變少或不變，不會倒退）。
+        if let today = records[dateKey(for: Date())] {
+            calculusRemaining = min(calculusRemaining,
+                                    max(0, 60 * 60 - today.calculusSeconds))
+            linearAlgebraRemaining = min(linearAlgebraRemaining,
+                                         max(0, 60 * 60 - today.linearAlgebraSeconds))
+        }
+        if let subject = runningSubject {
+            let seconds = remaining(for: subject)
+            if seconds == 0 {
+                finish(subject)
+            } else {
+                endDate = Date().addingTimeInterval(Double(seconds))
+                NotificationManager.schedule(subjectName: name(for: subject),
+                                             seconds: seconds,
+                                             identifier: notificationID(for: subject))
+            }
+        }
+    }
+
     /// 班表變更：存 JSON，並依目前提醒開關重新排程開始提醒。
     private func saveWeeklySchedule() {
         guard loaded else { return }
@@ -483,6 +531,10 @@ struct ContentView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding()
                 .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
+
+                StatsView(records: records,
+                          restDaySet: restDaySet,
+                          onImport: applyImport)
             }
             .padding()
         }

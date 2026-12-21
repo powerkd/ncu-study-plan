@@ -22,6 +22,9 @@
 - **今日總進度**：兩科合計 120 分鐘的進度條與已讀分鐘數，兩科完成顯示「今日完成」
 - **紀錄保存**：每天的讀書秒數以 JSON 存進 `@AppStorage`，關掉 app 再打開會還原今天的進度
 - **近 7 天統計**：Swift Charts 長條圖，今天那根是綠色，Y 軸固定 0–120 分鐘
+- **月曆熱力圖（v1.4）**：整月每天一格，顏色深淺依當日總分鐘（滿 120 分鐘最深），休息日灰底標「休」，今天加綠框，可切上月／下月
+- **本月統計（v1.4）**：本月總時數、微積分／線性代數各自分鐘與兩段比例條，確認兩科平均分配；近 7 天完成率（讀滿 120 分鐘天數／非休息日天數）
+- **匯出／匯入備份（v1.4）**：JSON（紀錄＋休息日）與 CSV（逐日分鐘表）用系統分享匯出；匯入貼上 JSON 合併，同日期取讀較久的那筆、休息日取聯集，不會蓋掉今天正在讀的進度
 
 ## 開發方式
 
@@ -52,7 +55,8 @@ Sources/HelloSwift/
   HelloSwiftApp.swift          app 入口（@main）
   ContentView.swift            主畫面：時段切換、順序、計時控制、總進度、週統計
   SubjectCard.swift            單科卡片元件（純顯示）：進度欄位＋計時顯示與按鈕
-  Models.swift                 Subject、StudyRecord、DayStat 資料模型
+  Models.swift                 Subject、StudyRecord、BackupData、DayStat 資料模型
+  StatsView.swift              統計與備份：月曆熱力圖、本月統計、完成率、匯出／匯入
   NotificationManager.swift    本地通知：完成通知與每週開始提醒的排程與取消
 README.md
 ROADMAP.md                     功能清單與版本規劃

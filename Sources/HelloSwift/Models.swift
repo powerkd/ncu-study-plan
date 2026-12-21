@@ -14,6 +14,13 @@ struct StudyRecord: Codable {
     var linearAlgebraSeconds: Int
 }
 
+/// 匯出／匯入備份的格式：全部讀書紀錄＋休息日日期，一包 JSON。
+/// 匯入時與現有資料合併（同日期取秒數較大值、休息日取聯集），不整包覆蓋。
+struct BackupData: Codable {
+    var records: [String: StudyRecord]
+    var restDays: [String]
+}
+
 /// 近 7 天長條圖的一根柱子。
 struct DayStat: Identifiable {
     let id: String      // 日期字串，如 "2026-12-21"
