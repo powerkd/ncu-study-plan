@@ -37,4 +37,41 @@ enum NotificationManager {
         UNUserNotificationCenter.current()
             .removePendingNotificationRequests(withIdentifiers: [identifier])
     }
+
+    /// 開始提醒：每週固定時間提醒開始讀書，依班表決定每天幾點。
+    /// weeklySchedule 長度 7、index 0 = 週一，true = 打工日（23:00 提醒），
+    /// false = 沒打工（20:00 提醒）。enabled 為 false 時全部移除。
+    /// 每次呼叫先清掉全部舊的 start-reminder-* 再重排，班表改了不會殘留。
+    static func rescheduleStartReminders(enabled: Bool, weeklySchedule: [Bool]) {
+        let center = UNUserNotificationCenter.current()
+        // identifier 用 Calendar weekday（1 = 週日 … 7 = 週六）
+        let identifiers = (1...7).map { "start-reminder-\($0)" }
+        center.removePendingNotificationRequests(withIdentifiers: identifiers)
+        guard enabled else { return }
+
+        requestAuthorization()
+        for (index, isWorkDay) in weeklySchedule.enumerated() {
+            // index 0 = 週一（weekday 2）… index 5 = 週六（weekday 7）、index 6 = 週日（weekday 1）
+            let weekday = index == 6 ? 1 : index + 2
+            let content = UNMutableNotificationContent()
+            content.title = "讀書時間到"
+            content.body = isWorkDay
+                ? "今晚 23:00–01:00，微積分＋線性代數各 1 小時"
+                : "今晚 20:00–22:00，微積分＋線性代數各 1 小時"
+            content.sound = .default
+
+            var components = DateComponents()
+            components.weekday = weekday
+            components.hour = isWorkDay ? 23 : 20
+            components.minute = 0
+            let trigger = UNCalendarNotificationTrigger(dateMatching: components,
+                                                        repeats: true)
+            let request = UNNotificationRequest(
+                identifier: "start-reminder-\(weekday)",
+                content: content,
+                trigger: trigger
+            )
+            center.add(request, withCompletionHandler: nil)
+        }
+    }
 }

@@ -3,7 +3,22 @@ import Charts
 import Combine
 
 struct ContentView: View {
-    @State private var isWorkDay = false
+    /// 今日打工判定覆寫：0 = 依班表、1 = 沒打工、2 = 打工日。
+    /// 只影響今天這次開啟，不保存；平常放 0，班表決定一切。
+    @State private var workOverride = 0
+
+    /// 每週班表 JSON [Bool]，index 0 = 週一 … 6 = 週日，true = 打工。
+    @AppStorage("weeklySchedule") private var weeklyScheduleJSON = "[false,false,false,false,false,false,false]"
+    @State private var weeklySchedule: [Bool] = Array(repeating: false, count: 7)
+
+    /// 開始提醒開關（預設關，開啟時才要通知權限並排每週提醒）。
+    @AppStorage("startReminderEnabled") private var startReminderEnabled = false
+
+    /// 今日拆段（簡化版）：開關＋兩段自填文字，只影響今天顯示，不保存。
+    @State private var splitEnabled = false
+    @State private var splitFirstText = ""
+    @State private var splitSecondText = ""
+
     @State private var calculusRemaining = 60 * 60
     @State private var linearAlgebraRemaining = 60 * 60
 
@@ -66,6 +81,40 @@ struct ContentView: View {
         calculusFirst
             ? "今日順序：微積分 → 線性代數"
             : "今日順序：線性代數 → 微積分"
+    }
+
+    // MARK: - 班表判定
+
+    /// 今天在班表中的 index：Calendar weekday 1 = 週日 … 7 = 週六，
+    /// 換算成週一起算（週一 = 0 … 週日 = 6）。
+    private var todayScheduleIndex: Int {
+        let weekday = Calendar.current.component(.weekday, from: Date())
+        return (weekday + 5) % 7
+    }
+
+    /// 班表說今天是否打工。
+    private var isWorkDayBySchedule: Bool {
+        weeklySchedule.indices.contains(todayScheduleIndex)
+            ? weeklySchedule[todayScheduleIndex]
+            : false
+    }
+
+    /// 最終判定：覆寫優先，否則依班表。
+    private var isWorkDay: Bool {
+        switch workOverride {
+        case 1: return false
+        case 2: return true
+        default: return isWorkDayBySchedule
+        }
+    }
+
+    /// 時段來源小字，讓他知道今天為什麼是這個時間。
+    private var scheduleSourceText: String {
+        switch workOverride {
+        case 1: return "手動指定：今天沒打工"
+        case 2: return "手動指定：今天打工"
+        default: return isWorkDayBySchedule ? "依班表：今天打工" : "依班表：今天沒打工"
+        }
     }
 
     private func dateKey(for date: Date) -> String {
@@ -212,6 +261,10 @@ struct ContentView: View {
                                                   from: Data(restDaysJSON.utf8))) ?? []
         restDaySet = Set(restDays)
         isRestDayToday = restDaySet.contains(dateKey(for: Date()))
+        let schedule = (try? JSONDecoder().decode([Bool].self,
+                                                  from: Data(weeklyScheduleJSON.utf8))) ?? []
+        // 長度不是 7 就補齊／截斷，舊資料或手改壞了也不會崩。
+        weeklySchedule = Array((schedule + Array(repeating: false, count: 7)).prefix(7))
         loaded = true
         if let today = records[dateKey(for: Date())] {
             calculusRemaining = max(0, 60 * 60 - today.calculusSeconds)
@@ -243,6 +296,17 @@ struct ContentView: View {
            let text = String(data: data, encoding: .utf8) {
             restDaysJSON = text
         }
+    }
+
+    /// 班表變更：存 JSON，並依目前提醒開關重新排程開始提醒。
+    private func saveWeeklySchedule() {
+        guard loaded else { return }
+        if let data = try? JSONEncoder().encode(weeklySchedule),
+           let text = String(data: data, encoding: .utf8) {
+            weeklyScheduleJSON = text
+        }
+        NotificationManager.rescheduleStartReminders(enabled: startReminderEnabled,
+                                                     weeklySchedule: weeklySchedule)
     }
 
     // MARK: - 畫面
@@ -287,19 +351,47 @@ struct ContentView: View {
                         .foregroundStyle(.secondary)
                 }
 
-                Picker("今天", selection: $isWorkDay) {
-                    Text("沒打工").tag(false)
-                    Text("打工日").tag(true)
+                Picker("今天", selection: $workOverride) {
+                    Text("依班表").tag(0)
+                    Text("沒打工").tag(1)
+                    Text("打工日").tag(2)
                 }
                 .pickerStyle(.segmented)
 
-                Label(isWorkDay ? "今晚 23:00–01:00" : "今晚 20:00–22:00",
-                      systemImage: "clock")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .padding()
-                    .background(Color.accentColor.opacity(0.15),
-                                in: RoundedRectangle(cornerRadius: 16))
+                VStack(spacing: 4) {
+                    if splitEnabled {
+                        Label(splitFirstText.isEmpty ? "第一段，如 21:50–22:50 高鐵上" : splitFirstText,
+                              systemImage: "clock")
+                            .font(.headline)
+                        Label(splitSecondText.isEmpty ? "第二段，如 00:00–01:00 回家後" : splitSecondText,
+                              systemImage: "clock")
+                            .font(.headline)
+                    } else {
+                        Label(isWorkDay ? "今晚 23:00–01:00" : "今晚 20:00–22:00",
+                              systemImage: "clock")
+                            .font(.headline)
+                    }
+                    Text(scheduleSourceText)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity)
+                .padding()
+                .background(Color.accentColor.opacity(0.15),
+                            in: RoundedRectangle(cornerRadius: 16))
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Toggle("今日拆段", isOn: $splitEnabled)
+                    if splitEnabled {
+                        TextField("第一段，如 21:50–22:50 高鐵上", text: $splitFirstText)
+                            .textFieldStyle(.roundedBorder)
+                            .autocorrectionDisabled()
+                        TextField("第二段，如 00:00–01:00 回家後", text: $splitSecondText)
+                            .textFieldStyle(.roundedBorder)
+                            .autocorrectionDisabled()
+                    }
+                }
+                .padding(.horizontal, 4)
 
                 Toggle("今日休息日", isOn: $isRestDayToday)
                     .padding(.horizontal, 4)
@@ -368,6 +460,29 @@ struct ContentView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding()
                 .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("每週班表")
+                        .font(.headline)
+                    Text("打工日 23:00–01:00 讀，沒打工 20:00–22:00 讀")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    ForEach(0..<7, id: \.self) { index in
+                        Toggle("週\(["一", "二", "三", "四", "五", "六", "日"][index])打工",
+                               isOn: Binding(
+                                   get: { weeklySchedule[index] },
+                                   set: { weeklySchedule[index] = $0 }
+                               ))
+                    }
+                    Divider()
+                    Toggle("開始提醒通知", isOn: $startReminderEnabled)
+                    Text("開啟後，每週依班表在開始時間提醒（打工日 23:00、沒打工 20:00）")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding()
+                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
             }
             .padding()
         }
@@ -376,6 +491,11 @@ struct ContentView: View {
         .onChange(of: calculusRemaining) { _, _ in saveToday() }
         .onChange(of: linearAlgebraRemaining) { _, _ in saveToday() }
         .onChange(of: isRestDayToday) { _, _ in saveRestDayToday() }
+        .onChange(of: weeklySchedule) { _, _ in saveWeeklySchedule() }
+        .onChange(of: startReminderEnabled) { _, enabled in
+            NotificationManager.rescheduleStartReminders(enabled: enabled,
+                                                         weeklySchedule: weeklySchedule)
+        }
         .sensoryFeedback(.success, trigger: completionCount)
     }
 }
