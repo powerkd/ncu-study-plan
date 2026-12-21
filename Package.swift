@@ -7,8 +7,14 @@ let package = Package(
         .iOS(.v17),
         .macOS(.v14)
     ],
+    products: [
+        .library(
+            name: "HelloSwift",
+            targets: ["HelloSwift"]
+        )
+    ],
     targets: [
-        .executableTarget(
+        .target(
             name: "HelloSwift",
             path: "Sources/HelloSwift"
         )
