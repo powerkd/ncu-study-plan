@@ -414,14 +414,14 @@ struct ContentView: View {
                 HStack(alignment: .top) {
                     Spacer()
                     VStack(spacing: 8) {
-                    Image(systemName: "swift")
+                    Image(systemName: "waveform")
                         .font(.system(size: 36))
                         .foregroundStyle(.tint)
                         .accessibilityHidden(true)
-                    Text("通訊所讀書計畫")
+                    Text("訊號日誌")
                         .font(.largeTitle)
                         .fontWeight(.bold)
-                    Text("每天 2 小時，\(calculusName)＋\(linearAlgebraName)")
+                    Text("Signal Log · 每天 2 小時，\(calculusName)＋\(linearAlgebraName)")
                         .foregroundStyle(.secondary)
                     }
                     Spacer()

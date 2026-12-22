@@ -1,4 +1,4 @@
-# 通訊所讀書計畫（NCU Study Plan）
+# 訊號日誌 Signal Log（通訊所讀書計畫）（NCU Study Plan）
 
 [![Build](https://github.com/powerkd/ncu-study-plan/actions/workflows/build.yml/badge.svg)](https://github.com/powerkd/ncu-study-plan/actions/workflows/build.yml)
 
