@@ -54,6 +54,7 @@ struct ContentView: View {
     @AppStorage("weakPoints") private var weakPointsJSON = "[]"
     @State private var showingSettings = false
     @State private var showingFocus = false
+    @State private var showingTodayAdjust = false
     /// 首次開啟引導，只出現一次。
     @AppStorage("hasOnboarded") private var hasOnboarded = false
 
@@ -504,9 +505,6 @@ struct ContentView: View {
                         Text(dateTitle)
                             .font(.largeTitle)
                             .fontWeight(.bold)
-                        Label("夜訊 · 夜裡的訊號", systemImage: "moon.stars.fill")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
                     }
                     Spacer()
                     Button {
@@ -519,44 +517,40 @@ struct ContentView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-                // 進度環：外環第一科、內環第二科（依今日順序），讀滿閉合。
-                HStack(spacing: 18) {
+                // 進度環置中：外環第一科、內環第二科（依今日順序）。
+                // 科目明細交給下方科目列，這裡只留總數與一句狀態。
+                VStack(spacing: 10) {
                     ZStack {
                         ring(fraction: Double(3600 - remaining(for: calculusFirst ? .calculus : .linearAlgebra)) / 3600,
-                             color: .indigo, size: 132)
+                             color: .indigo, size: 168)
                         ring(fraction: Double(3600 - remaining(for: calculusFirst ? .linearAlgebra : .calculus)) / 3600,
-                             color: .orange, size: 96)
+                             color: .orange, size: 124)
                         VStack(spacing: 0) {
                             Text("\(studiedSeconds / 60)")
-                                .font(.title)
+                                .font(.largeTitle)
                                 .fontWeight(.bold)
                                 .monospacedDigit()
                             Text("/ 120 分鐘")
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    VStack(alignment: .leading, spacing: 8) {
-                        Label("\(name(for: calculusFirst ? .calculus : .linearAlgebra)) \((3600 - remaining(for: calculusFirst ? .calculus : .linearAlgebra)) / 60) 分",
-                              systemImage: "circle.fill")
-                            .foregroundStyle(.indigo)
-                        Label("\(name(for: calculusFirst ? .linearAlgebra : .calculus)) \((3600 - remaining(for: calculusFirst ? .linearAlgebra : .calculus)) / 60) 分",
-                              systemImage: "circle.fill")
-                            .foregroundStyle(.orange)
-                        Text(countdownText)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                        if let milestone = nextMilestoneText {
-                            Label(milestone, systemImage: "flag.fill")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
                     }
-                    .font(.subheadline)
-                    Spacer()
+                    Text(countdownText)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    Text(splitEnabled
+                         ? [splitFirstText, splitSecondText].filter { !$0.isEmpty }.joined(separator: " · ")
+                         : (isWorkDay ? "今晚 23:00–01:00" : "今晚 20:00–22:00"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    if let milestone = nextMilestoneText {
+                        Text(milestone)
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
+                    }
                 }
-                .padding()
-                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("今日已讀 \(studiedSeconds / 60) 分鐘，共 120 分鐘。\(countdownText)")
 
@@ -602,76 +596,13 @@ struct ContentView: View {
                         }
                         Spacer()
                     }
-                    .padding()
-                    .background(Color.orange.opacity(0.12),
-                                in: RoundedRectangle(cornerRadius: 16))
-                }
-
-                Picker("今天", selection: $workOverride) {
-                    Text("依班表").tag(0)
-                    Text("沒打工").tag(1)
-                    Text("打工日").tag(2)
-                }
-                .pickerStyle(.segmented)
-
-                VStack(spacing: 4) {
-                    if splitEnabled {
-                        Label(splitFirstText.isEmpty ? "第一段，如 21:50–22:50 高鐵上" : splitFirstText,
-                              systemImage: "clock")
-                            .font(.headline)
-                        Label(splitSecondText.isEmpty ? "第二段，如 00:00–01:00 回家後" : splitSecondText,
-                              systemImage: "clock")
-                            .font(.headline)
-                    } else {
-                        Label(isWorkDay ? "今晚 23:00–01:00" : "今晚 20:00–22:00",
-                              systemImage: "clock")
-                            .font(.headline)
-                    }
-                    Text(scheduleSourceText)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                .frame(maxWidth: .infinity)
-                .padding()
-                .background(Color.accentColor.opacity(0.15),
-                            in: RoundedRectangle(cornerRadius: 16))
-
-                VStack(alignment: .leading, spacing: 8) {
-                    Toggle("今日拆段", isOn: $splitEnabled)
-                    if splitEnabled {
-                        TextField("第一段，如 21:50–22:50 高鐵上", text: $splitFirstText)
-                            .textFieldStyle(.roundedBorder)
-                            .autocorrectionDisabled()
-                        TextField("第二段，如 00:00–01:00 回家後", text: $splitSecondText)
-                            .textFieldStyle(.roundedBorder)
-                            .autocorrectionDisabled()
-                    }
-                }
-                .padding(.horizontal, 4)
-
-                Toggle("今日休息日", isOn: $isRestDayToday)
                     .padding(.horizontal, 4)
+                }
 
-                if allDone {
-                    Label("今日完成，兩科都讀滿了", systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
-                        .font(.headline)
-                } else if let hint = finishHintText {
+                if let hint = finishHintText, !allDone {
                     Label(hint, systemImage: "arrow.right.circle.fill")
                         .foregroundStyle(.green)
                         .font(.subheadline)
-                }
-
-                HStack {
-                    Label(orderText, systemImage: "arrow.left.arrow.right")
-                        .font(.subheadline)
-                    Spacer()
-                    Button("對調今日順序") {
-                        orderSwapped.toggle()
-                    }
-                    .buttonStyle(.bordered)
-                    .font(.subheadline)
-                    .accessibilityLabel("對調今日順序，目前\(orderText)")
                 }
 
                 if calculusFirst {
@@ -681,6 +612,54 @@ struct ContentView: View {
                     linearAlgebraCard
                     calculusCard
                 }
+
+                DisclosureGroup("今日調整", isExpanded: $showingTodayAdjust) {
+                    VStack(alignment: .leading, spacing: 14) {
+                    Picker("今天", selection: $workOverride) {
+                        Text("依班表").tag(0)
+                        Text("沒打工").tag(1)
+                        Text("打工日").tag(2)
+                    }
+                    .pickerStyle(.segmented)
+
+                    Text(scheduleSourceText)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        Toggle("今日拆段", isOn: $splitEnabled)
+                        if splitEnabled {
+                            TextField("第一段，如 21:50–22:50 高鐵上", text: $splitFirstText)
+                                .textFieldStyle(.roundedBorder)
+                                .autocorrectionDisabled()
+                            TextField("第二段，如 00:00–01:00 回家後", text: $splitSecondText)
+                                .textFieldStyle(.roundedBorder)
+                                .autocorrectionDisabled()
+                        }
+                    }
+                    .padding(.horizontal, 4)
+
+                    Toggle("今日休息日", isOn: $isRestDayToday)
+                        .padding(.horizontal, 4)
+
+
+                    HStack {
+                        Label(orderText, systemImage: "arrow.left.arrow.right")
+                            .font(.subheadline)
+                        Spacer()
+                        Button("對調今日順序") {
+                            orderSwapped.toggle()
+                        }
+                        .buttonStyle(.bordered)
+                        .font(.subheadline)
+                        .accessibilityLabel("對調今日順序，目前\(orderText)")
+                    }
+                    }
+                    .padding(.top, 8)
+                }
+                .font(.subheadline)
+                .padding(.horizontal, 4)
+
             }
             .padding()
         }
