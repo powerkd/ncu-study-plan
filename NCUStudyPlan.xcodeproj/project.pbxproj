@@ -51,16 +51,64 @@
 		AA0000000000000000000003 /* Sources */ = {
 			isa = PBXGroup;
 			children = (
-				AA0000000000000000000100 /* ContentView.swift */,
-				AA0000000000000000000101 /* ExamView.swift */,
-				AA0000000000000000000102 /* HelloSwiftApp.swift */,
-				AA0000000000000000000103 /* Models.swift */,
-				AA0000000000000000000104 /* NotificationManager.swift */,
-				AA0000000000000000000105 /* StatsView.swift */,
-				AA0000000000000000000106 /* StudyLogic.swift */,
-				AA0000000000000000000107 /* SubjectCard.swift */,
+				AA0000000000000000000010 /* App */,
+				AA0000000000000000000011 /* Core */,
+				AA0000000000000000000012 /* Features */,
 			);
 			path = Sources/HelloSwift;
+			sourceTree = "<group>";
+		};
+		AA0000000000000000000010 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				AA0000000000000000000102 /* HelloSwiftApp.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		AA0000000000000000000011 /* Core */ = {
+			isa = PBXGroup;
+			children = (
+				AA0000000000000000000103 /* Models.swift */,
+				AA0000000000000000000106 /* StudyLogic.swift */,
+				AA0000000000000000000104 /* NotificationManager.swift */,
+			);
+			path = Core;
+			sourceTree = "<group>";
+		};
+		AA0000000000000000000012 /* Features */ = {
+			isa = PBXGroup;
+			children = (
+				AA0000000000000000000014 /* Today */,
+				AA0000000000000000000015 /* Stats */,
+				AA0000000000000000000016 /* Exam */,
+			);
+			path = Features;
+			sourceTree = "<group>";
+		};
+		AA0000000000000000000014 /* Today */ = {
+			isa = PBXGroup;
+			children = (
+				AA0000000000000000000100 /* ContentView.swift */,
+				AA0000000000000000000107 /* SubjectCard.swift */,
+			);
+			path = Today;
+			sourceTree = "<group>";
+		};
+		AA0000000000000000000015 /* Stats */ = {
+			isa = PBXGroup;
+			children = (
+				AA0000000000000000000105 /* StatsView.swift */,
+			);
+			path = Stats;
+			sourceTree = "<group>";
+		};
+		AA0000000000000000000016 /* Exam */ = {
+			isa = PBXGroup;
+			children = (
+				AA0000000000000000000101 /* ExamView.swift */,
+			);
+			path = Exam;
 			sourceTree = "<group>";
 		};
 		AA0000000000000000000004 /* Products */ = {
