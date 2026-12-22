@@ -988,37 +988,52 @@ struct ContentView: View {
         }
     }
 
-    private var sectionItems: [(String, String)] {
-        [("今日", "sun.max.fill"), ("班表", "calendar.badge.clock"),
-         ("統計", "chart.bar.fill"), ("備考", "graduationcap.fill"),
-         ("空間", "square.grid.2x2.fill")]
+    /// iPhone：底部五分頁。
+    private var phoneTabView: some View {
+        TabView {
+            todayTab
+                .background { nightBackground }
+                .tabItem { Label("今日", systemImage: "sun.max.fill") }
+            scheduleTab
+                .background { nightBackground }
+                .tabItem { Label("班表", systemImage: "calendar.badge.clock") }
+            statsTab
+                .background { nightBackground }
+                .tabItem { Label("統計", systemImage: "chart.bar.fill") }
+            examTab
+                .background { nightBackground }
+                .tabItem { Label("備考", systemImage: "graduationcap.fill") }
+            spacesTab
+                .background { nightBackground }
+                .tabItem { Label("空間", systemImage: "square.grid.2x2.fill") }
+        }
+    }
+
+    /// iPad：左側邊欄選分區，右邊內容置中限寬。
+    private var padSplitView: some View {
+        NavigationSplitView {
+            List(selection: $selectedSection) {
+                Label("今日", systemImage: "sun.max.fill").tag(0)
+                Label("班表", systemImage: "calendar.badge.clock").tag(1)
+                Label("統計", systemImage: "chart.bar.fill").tag(2)
+                Label("備考", systemImage: "graduationcap.fill").tag(3)
+                Label("空間", systemImage: "square.grid.2x2.fill").tag(4)
+            }
+            .navigationTitle("夜訊")
+        } detail: {
+            sectionView(selectedSection)
+                .frame(maxWidth: 760)
+                .frame(maxWidth: .infinity)
+                .background { nightBackground }
+        }
     }
 
     var body: some View {
         Group {
             if isRegularWidth {
-                // iPad：左側邊欄選分區，右邊內容置中限寬，不拉滿整個螢幕。
-                NavigationSplitView {
-                    List(selection: $selectedSection) {
-                        ForEach(Array(sectionItems.enumerated()), id: \.offset) { index, item in
-                            Label(item.0, systemImage: item.1).tag(index)
-                        }
-                    }
-                    .navigationTitle("夜訊")
-                } detail: {
-                    sectionView(selectedSection)
-                        .frame(maxWidth: 760)
-                        .frame(maxWidth: .infinity)
-                        .background { nightBackground }
-                }
+                padSplitView
             } else {
-                TabView {
-                    ForEach(Array(sectionItems.enumerated()), id: \.offset) { index, item in
-                        sectionView(index)
-                            .background { nightBackground }
-                            .tabItem { Label(item.0, systemImage: item.1) }
-                    }
-                }
+                phoneTabView
             }
         }
         .sheet(isPresented: $showingSettings) { settingsSheet }
