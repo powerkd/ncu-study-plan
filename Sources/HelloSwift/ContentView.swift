@@ -45,6 +45,10 @@ struct ContentView: View {
 
     /// 手動對調今日順序的覆寫開關，只影響今天這次開啟，不保存。
     @State private var orderSwapped = false
+    /// 每秒更新的現在時間，給日期標題與開始倒數用。
+    @State private var now = Date()
+    /// 弱點清單（與備考頁共用同一份儲存），今日頁抽一張未解決的提醒。
+    @AppStorage("weakPoints") private var weakPointsJSON = "[]"
     @State private var showingSettings = false
 
     /// 科目顯示名稱設定（保守版科目可設定）：空字串 = 用預設名。
@@ -253,6 +257,7 @@ struct ContentView: View {
 
     /// 每秒 tick：用結束時間重算剩餘秒數，歸零就完成。
     private func tick() {
+        now = Date()
         guard let subject = runningSubject, let end = endDate else { return }
         let seconds = Int(end.timeIntervalSinceNow.rounded())
         if seconds <= 0 {
@@ -405,6 +410,83 @@ struct ContentView: View {
                     onAdjust: { adjust(.linearAlgebra, by: $0) })
     }
 
+
+    // MARK: - 今日頁大改版（日期、進度環、開始按鈕、倒數、里程碑、弱點抽卡）
+
+    private var dateTitle: String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_TW")
+        formatter.dateFormat = "M月d日 EEEE"
+        return formatter.string(from: now)
+    }
+
+    /// 依今日順序，下一科該開始的（未讀滿的第一科）；都讀滿回 nil。
+    private var nextSubject: Subject? {
+        let ordered: [Subject] = calculusFirst ? [.calculus, .linearAlgebra]
+                                               : [.linearAlgebra, .calculus]
+        return ordered.first { remaining(for: $0) > 0 }
+    }
+
+    private var tonightStart: Date {
+        let hour = isWorkDay ? 23 : 20
+        return Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: now) ?? now
+    }
+
+    private var countdownText: String {
+        if allDone { return "今日兩科都完成了" }
+        if isRestDayToday { return "休息日，不計缺席" }
+        if runningSubject != nil { return "專注進行中" }
+        let diff = tonightStart.timeIntervalSince(now)
+        if diff > 0 {
+            let minutes = Int(diff) / 60
+            return minutes >= 60
+                ? "距離開始還有 \(minutes / 60) 小時 \(minutes % 60) 分"
+                : "距離開始還有 \(minutes) 分鐘"
+        }
+        return "已到開始時間，點下面開始"
+    }
+
+    private var nextMilestoneText: String? {
+        let milestones: [(String, String)] = [
+            ("2027-02-01", "第一階段檢查點"), ("2027-07-01", "第二階段檢查點"),
+            ("2027-09-01", "第三階段檢查點"), ("2028-02-01", "第四階段檢查點"),
+            ("2028-07-01", "甄試／考試路線決定"), ("2028-09-01", "最後衝刺檢查點"),
+        ]
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        for (dateText, title) in milestones {
+            guard let date = formatter.date(from: dateText) else { continue }
+            let days = Calendar.current.dateComponents([.day],
+                from: Calendar.current.startOfDay(for: now),
+                to: Calendar.current.startOfDay(for: date)).day ?? 0
+            if days >= 0 { return "\(title) \(dateText)，還剩 \(days) 天" }
+        }
+        return nil
+    }
+
+    /// 今日弱點抽卡：未解決弱點中依日期輪替一張，每天換一張。
+    private var dailyWeakPoint: WeakPoint? {
+        let points = (try? JSONDecoder().decode([WeakPoint].self,
+                                                from: Data(weakPointsJSON.utf8))) ?? []
+        let open = points.filter { !$0.isResolved }
+        guard !open.isEmpty else { return nil }
+        let day = Calendar.current.ordinality(of: .day, in: .era, for: now) ?? 0
+        return open[day % open.count]
+    }
+
+    private func ring(fraction: Double, color: Color, size: CGFloat) -> some View {
+        ZStack {
+            Circle().stroke(color.opacity(0.18), lineWidth: 14)
+            Circle()
+                .trim(from: 0, to: max(0.001, min(1, fraction)))
+                .stroke(color, style: StrokeStyle(lineWidth: 14, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .animation(.easeInOut(duration: 0.4), value: fraction)
+        }
+        .frame(width: size, height: size)
+    }
+
     // MARK: - 分頁
 
     /// 今日：打開第一眼，只放今天要做的事。
@@ -412,17 +494,13 @@ struct ContentView: View {
         ScrollView {
             VStack(spacing: 14) {
                 HStack(alignment: .top) {
-                    Spacer()
-                    VStack(spacing: 8) {
-                    Image(systemName: "moon.stars.fill")
-                        .font(.system(size: 36))
-                        .foregroundStyle(.tint)
-                        .accessibilityHidden(true)
-                    Text("夜訊")
-                        .font(.largeTitle)
-                        .fontWeight(.bold)
-                    Text("夜裡的訊號 · 每天 2 小時，\(calculusName)＋\(linearAlgebraName)")
-                        .foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(dateTitle)
+                            .font(.largeTitle)
+                            .fontWeight(.bold)
+                        Label("夜訊 · 夜裡的訊號", systemImage: "moon.stars.fill")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
                     }
                     Spacer()
                     Button {
@@ -432,6 +510,80 @@ struct ContentView: View {
                             .font(.title3)
                     }
                     .accessibilityLabel("設定")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                // 進度環：外環第一科、內環第二科（依今日順序），讀滿閉合。
+                HStack(spacing: 18) {
+                    ZStack {
+                        ring(fraction: Double(3600 - remaining(for: calculusFirst ? .calculus : .linearAlgebra)) / 3600,
+                             color: .indigo, size: 132)
+                        ring(fraction: Double(3600 - remaining(for: calculusFirst ? .linearAlgebra : .calculus)) / 3600,
+                             color: .orange, size: 96)
+                        VStack(spacing: 0) {
+                            Text("\(studiedSeconds / 60)")
+                                .font(.title)
+                                .fontWeight(.bold)
+                                .monospacedDigit()
+                            Text("/ 120 分鐘")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: 8) {
+                        Label("\(name(for: calculusFirst ? .calculus : .linearAlgebra)) \((3600 - remaining(for: calculusFirst ? .calculus : .linearAlgebra)) / 60) 分",
+                              systemImage: "circle.fill")
+                            .foregroundStyle(.indigo)
+                        Label("\(name(for: calculusFirst ? .linearAlgebra : .calculus)) \((3600 - remaining(for: calculusFirst ? .linearAlgebra : .calculus)) / 60) 分",
+                              systemImage: "circle.fill")
+                            .foregroundStyle(.orange)
+                        Text(countdownText)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                        if let milestone = nextMilestoneText {
+                            Label(milestone, systemImage: "flag.fill")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .font(.subheadline)
+                    Spacer()
+                }
+                .padding()
+                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("今日已讀 \(studiedSeconds / 60) 分鐘，共 120 分鐘。\(countdownText)")
+
+                if let subject = nextSubject, runningSubject == nil, !isRestDayToday {
+                    Button {
+                        start(subject)
+                    } label: {
+                        Label("開始\(name(for: subject))", systemImage: "play.fill")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                }
+
+                if let point = dailyWeakPoint {
+                    HStack(alignment: .top, spacing: 10) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.orange)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("今日弱點複習 · \(point.subject)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Text(point.text)
+                                .font(.subheadline)
+                        }
+                        Spacer()
+                    }
+                    .padding()
+                    .background(Color.orange.opacity(0.12),
+                                in: RoundedRectangle(cornerRadius: 16))
                 }
 
                 Picker("今天", selection: $workOverride) {
@@ -479,33 +631,14 @@ struct ContentView: View {
                 Toggle("今日休息日", isOn: $isRestDayToday)
                     .padding(.horizontal, 4)
 
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Text("今日進度")
-                            .font(.headline)
-                        Spacer()
-                        if allDone {
-                            Label("今日完成", systemImage: "checkmark.circle.fill")
-                                .foregroundStyle(.green)
-                                .font(.headline)
-                        } else if isRestDayToday {
-                            Label("休息日，不計缺席", systemImage: "moon.zzz.fill")
-                                .foregroundStyle(.secondary)
-                                .font(.headline)
-                        } else {
-                            Text("已讀 \(studiedSeconds / 60) / 120 分鐘")
-                                .foregroundStyle(.secondary)
-                                .monospacedDigit()
-                        }
-                    }
-                    ProgressView(value: Double(studiedSeconds),
-                                 total: Double(2 * 60 * 60))
-                        .tint(.green)
-                    if let hint = finishHintText {
-                        Label(hint, systemImage: "arrow.right.circle.fill")
-                            .foregroundStyle(.green)
-                            .font(.subheadline)
-                    }
+                if allDone {
+                    Label("今日完成，兩科都讀滿了", systemImage: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                        .font(.headline)
+                } else if let hint = finishHintText {
+                    Label(hint, systemImage: "arrow.right.circle.fill")
+                        .foregroundStyle(.green)
+                        .font(.subheadline)
                 }
 
                 HStack {
