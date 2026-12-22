@@ -51,14 +51,14 @@
 		AA0000000000000000000003 /* Sources */ = {
 			isa = PBXGroup;
 			children = (
-				AA0000000000000000000010 /* App */,
-				AA0000000000000000000011 /* Core */,
-				AA0000000000000000000012 /* Features */,
+				AA0000000000000000000030 /* App */,
+				AA0000000000000000000031 /* Core */,
+				AA0000000000000000000032 /* Features */,
 			);
 			path = Sources/HelloSwift;
 			sourceTree = "<group>";
 		};
-		AA0000000000000000000010 /* App */ = {
+		AA0000000000000000000030 /* App */ = {
 			isa = PBXGroup;
 			children = (
 				AA0000000000000000000102 /* HelloSwiftApp.swift */,
@@ -66,7 +66,7 @@
 			path = App;
 			sourceTree = "<group>";
 		};
-		AA0000000000000000000011 /* Core */ = {
+		AA0000000000000000000031 /* Core */ = {
 			isa = PBXGroup;
 			children = (
 				AA0000000000000000000103 /* Models.swift */,
@@ -76,17 +76,17 @@
 			path = Core;
 			sourceTree = "<group>";
 		};
-		AA0000000000000000000012 /* Features */ = {
+		AA0000000000000000000032 /* Features */ = {
 			isa = PBXGroup;
 			children = (
-				AA0000000000000000000014 /* Today */,
-				AA0000000000000000000015 /* Stats */,
-				AA0000000000000000000016 /* Exam */,
+				AA0000000000000000000034 /* Today */,
+				AA0000000000000000000035 /* Stats */,
+				AA0000000000000000000036 /* Exam */,
 			);
 			path = Features;
 			sourceTree = "<group>";
 		};
-		AA0000000000000000000014 /* Today */ = {
+		AA0000000000000000000034 /* Today */ = {
 			isa = PBXGroup;
 			children = (
 				AA0000000000000000000100 /* ContentView.swift */,
@@ -95,7 +95,7 @@
 			path = Today;
 			sourceTree = "<group>";
 		};
-		AA0000000000000000000015 /* Stats */ = {
+		AA0000000000000000000035 /* Stats */ = {
 			isa = PBXGroup;
 			children = (
 				AA0000000000000000000105 /* StatsView.swift */,
@@ -103,7 +103,7 @@
 			path = Stats;
 			sourceTree = "<group>";
 		};
-		AA0000000000000000000016 /* Exam */ = {
+		AA0000000000000000000036 /* Exam */ = {
 			isa = PBXGroup;
 			children = (
 				AA0000000000000000000101 /* ExamView.swift */,
