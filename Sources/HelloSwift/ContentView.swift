@@ -45,6 +45,7 @@ struct ContentView: View {
 
     /// 手動對調今日順序的覆寫開關，只影響今天這次開啟，不保存。
     @State private var orderSwapped = false
+    @State private var showingSettings = false
 
     /// 科目顯示名稱設定（保守版科目可設定）：空字串 = 用預設名。
     /// 每日分鐘數牽動計時與紀錄語意，這版先固定各 60 分鐘。
@@ -410,7 +411,9 @@ struct ContentView: View {
     private var todayTab: some View {
         ScrollView {
             VStack(spacing: 14) {
-                VStack(spacing: 8) {
+                HStack(alignment: .top) {
+                    Spacer()
+                    VStack(spacing: 8) {
                     Image(systemName: "swift")
                         .font(.system(size: 36))
                         .foregroundStyle(.tint)
@@ -420,6 +423,15 @@ struct ContentView: View {
                         .fontWeight(.bold)
                     Text("每天 2 小時，\(calculusName)＋\(linearAlgebraName)")
                         .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button {
+                        showingSettings = true
+                    } label: {
+                        Image(systemName: "gearshape.fill")
+                            .font(.title3)
+                    }
+                    .accessibilityLabel("設定")
                 }
 
                 Picker("今天", selection: $workOverride) {
@@ -644,22 +656,51 @@ struct ContentView: View {
                 .padding()
                 .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
 
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("外觀")
-                        .font(.headline)
-                    Picker("外觀", selection: $appearanceMode) {
+            }
+            .padding()
+        }
+    }
+
+
+    /// 設定：外觀、科目名稱、提醒、關於。從今日頁右上角齒輪開啟。
+    private var settingsSheet: some View {
+        NavigationStack {
+            Form {
+                Section("外觀") {
+                    Picker("外觀模式", selection: $appearanceMode) {
                         Label("跟隨系統", systemImage: "circle.lefthalf.filled").tag("system")
                         Label("淺色", systemImage: "sun.max.fill").tag("light")
                         Label("深色", systemImage: "moon.fill").tag("dark")
                     }
                     .pickerStyle(.segmented)
-                    .accessibilityLabel("外觀模式")
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding()
-                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
+                Section("科目名稱") {
+                    TextField("第一科，預設微積分", text: $calculusNameSetting)
+                        .autocorrectionDisabled()
+                    TextField("第二科，預設線性代數", text: $linearAlgebraNameSetting)
+                        .autocorrectionDisabled()
+                    Text("之後學機率、訊號與系統時，改名就能接著用")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Section("提醒") {
+                    Toggle("開始提醒通知", isOn: $startReminderEnabled)
+                    Text("依班表在開始時間提醒（打工日 23:00、沒打工 20:00）")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Section("關於") {
+                    LabeledContent("每日目標", value: "2 小時（兩科各 60 分鐘）")
+                    LabeledContent("目標", value: "中央大學通訊所")
+                    LabeledContent("版本", value: "v2 每日使用版")
+                }
             }
-            .padding()
+            .navigationTitle("設定")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("完成") { showingSettings = false }
+                }
+            }
         }
     }
 
@@ -676,6 +717,7 @@ struct ContentView: View {
             spacesTab
                 .tabItem { Label("空間", systemImage: "square.grid.2x2.fill") }
         }
+        .sheet(isPresented: $showingSettings) { settingsSheet }
         .onAppear { loadRecords() }
         .onReceive(timer) { _ in tick() }
         .onChange(of: calculusRemaining) { _, _ in saveToday() }
