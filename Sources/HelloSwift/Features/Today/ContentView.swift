@@ -28,6 +28,19 @@ struct ContentView: View {
     @AppStorage("festivalSpaceURL") private var festivalSpaceURL = ""
     @Environment(\.openURL) private var openURL
     @Environment(\.colorScheme) private var colorScheme
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    #endif
+    @State private var selectedSection = 0
+
+    /// iPad（regular 寬度）用側邊欄排版，iPhone 用底部 Tab。
+    private var isRegularWidth: Bool {
+        #if os(iOS)
+        return horizontalSizeClass == .regular
+        #else
+        return false
+        #endif
+    }
 
     /// 今日拆段（簡化版）：開關＋兩段自填文字，只影響今天顯示，不保存。
     @State private var splitEnabled = false
@@ -558,9 +571,9 @@ struct ContentView: View {
                 VStack(spacing: 10) {
                     ZStack {
                         ring(fraction: Double(3600 - remaining(for: calculusFirst ? .calculus : .linearAlgebra)) / 3600,
-                             color: .indigo, size: 168)
+                             color: .indigo, size: isRegularWidth ? 208 : 168)
                         ring(fraction: Double(3600 - remaining(for: calculusFirst ? .linearAlgebra : .calculus)) / 3600,
-                             color: .orange, size: 124)
+                             color: .orange, size: isRegularWidth ? 156 : 124)
                         VStack(spacing: 0) {
                             Text("\(studiedSeconds / 60)")
                                 .font(.system(size: 44, weight: .bold, design: .rounded))
@@ -963,23 +976,50 @@ struct ContentView: View {
         .preferredColorScheme(currentColorScheme)
     }
 
+    /// 五個分區的內容，iPhone Tab 與 iPad 側邊欄共用。
+    @ViewBuilder
+    private func sectionView(_ index: Int) -> some View {
+        switch index {
+        case 1: scheduleTab
+        case 2: statsTab
+        case 3: examTab
+        case 4: spacesTab
+        default: todayTab
+        }
+    }
+
+    private var sectionItems: [(String, String)] {
+        [("今日", "sun.max.fill"), ("班表", "calendar.badge.clock"),
+         ("統計", "chart.bar.fill"), ("備考", "graduationcap.fill"),
+         ("空間", "square.grid.2x2.fill")]
+    }
+
     var body: some View {
-        TabView {
-            todayTab
-                .background { nightBackground }
-                .tabItem { Label("今日", systemImage: "sun.max.fill") }
-            scheduleTab
-                .background { nightBackground }
-                .tabItem { Label("班表", systemImage: "calendar.badge.clock") }
-            statsTab
-                .background { nightBackground }
-                .tabItem { Label("統計", systemImage: "chart.bar.fill") }
-            examTab
-                .background { nightBackground }
-                .tabItem { Label("備考", systemImage: "graduationcap.fill") }
-            spacesTab
-                .background { nightBackground }
-                .tabItem { Label("空間", systemImage: "square.grid.2x2.fill") }
+        Group {
+            if isRegularWidth {
+                // iPad：左側邊欄選分區，右邊內容置中限寬，不拉滿整個螢幕。
+                NavigationSplitView {
+                    List(selection: $selectedSection) {
+                        ForEach(Array(sectionItems.enumerated()), id: \.offset) { index, item in
+                            Label(item.0, systemImage: item.1).tag(index)
+                        }
+                    }
+                    .navigationTitle("夜訊")
+                } detail: {
+                    sectionView(selectedSection)
+                        .frame(maxWidth: 760)
+                        .frame(maxWidth: .infinity)
+                        .background { nightBackground }
+                }
+            } else {
+                TabView {
+                    ForEach(Array(sectionItems.enumerated()), id: \.offset) { index, item in
+                        sectionView(index)
+                            .background { nightBackground }
+                            .tabItem { Label(item.0, systemImage: item.1) }
+                    }
+                }
+            }
         }
         .sheet(isPresented: $showingSettings) { settingsSheet }
         .focusPresentation(isPresented: $showingFocus) { focusCover }
@@ -1019,6 +1059,19 @@ private struct SpaceLinkRow: View {
     @State private var editing = false
     @Environment(\.openURL) private var openURL
     @Environment(\.colorScheme) private var colorScheme
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    #endif
+    @State private var selectedSection = 0
+
+    /// iPad（regular 寬度）用側邊欄排版，iPhone 用底部 Tab。
+    private var isRegularWidth: Bool {
+        #if os(iOS)
+        return horizontalSizeClass == .regular
+        #else
+        return false
+        #endif
+    }
 
     private var trimmed: String {
         urlText.trimmingCharacters(in: .whitespacesAndNewlines)
