@@ -866,6 +866,16 @@ struct ContentView: View {
     }
 
 
+    /// 目前外觀模式對應的 ColorScheme，sheet 要自己套用，
+    /// 否則切換時已開啟的 sheet 不會即時跟著變（要重開才生效）。
+    private var currentColorScheme: ColorScheme? {
+        switch appearanceMode {
+        case "light": return .light
+        case "dark": return .dark
+        default: return nil
+        }
+    }
+
     /// 設定：外觀、科目名稱、提醒、關於。從今日頁右上角齒輪開啟。
     private var settingsSheet: some View {
         NavigationStack {
@@ -900,6 +910,7 @@ struct ContentView: View {
                 }
             }
             .navigationTitle("設定")
+            .preferredColorScheme(currentColorScheme)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("完成") { showingSettings = false }
@@ -962,6 +973,7 @@ struct ContentView: View {
         }
         .padding(24)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .preferredColorScheme(currentColorScheme)
     }
 
     var body: some View {
