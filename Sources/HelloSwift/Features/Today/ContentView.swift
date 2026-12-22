@@ -1009,15 +1009,31 @@ struct ContentView: View {
         }
     }
 
+    /// iPad 側邊欄一列：點按切換分區，選中時靛藍底。
+    /// 不用 List(selection:)，那個 initializer 在 iOS 不可用。
+    private func sidebarRow(_ index: Int, _ title: String, _ icon: String) -> some View {
+        Button {
+            selectedSection = index
+        } label: {
+            Label(title, systemImage: icon)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .listRowBackground(selectedSection == index
+                           ? Color.indigo.opacity(0.22) : Color.clear)
+        .accessibilityAddTraits(selectedSection == index ? .isSelected : [])
+    }
+
     /// iPad：左側邊欄選分區，右邊內容置中限寬。
     private var padSplitView: some View {
         NavigationSplitView {
-            List(selection: $selectedSection) {
-                Label("今日", systemImage: "sun.max.fill").tag(0)
-                Label("班表", systemImage: "calendar.badge.clock").tag(1)
-                Label("統計", systemImage: "chart.bar.fill").tag(2)
-                Label("備考", systemImage: "graduationcap.fill").tag(3)
-                Label("空間", systemImage: "square.grid.2x2.fill").tag(4)
+            List {
+                sidebarRow(0, "今日", "sun.max.fill")
+                sidebarRow(1, "班表", "calendar.badge.clock")
+                sidebarRow(2, "統計", "chart.bar.fill")
+                sidebarRow(3, "備考", "graduationcap.fill")
+                sidebarRow(4, "空間", "square.grid.2x2.fill")
             }
             .navigationTitle("夜訊")
         } detail: {
