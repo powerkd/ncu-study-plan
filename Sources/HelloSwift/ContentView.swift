@@ -1,6 +1,9 @@
 import SwiftUI
 import Charts
 import Combine
+#if os(iOS)
+import UIKit
+#endif
 
 struct ContentView: View {
     /// 今日打工判定覆寫：0 = 依班表、1 = 沒打工、2 = 打工日。
@@ -50,6 +53,7 @@ struct ContentView: View {
     /// 弱點清單（與備考頁共用同一份儲存），今日頁抽一張未解決的提醒。
     @AppStorage("weakPoints") private var weakPointsJSON = "[]"
     @State private var showingSettings = false
+    @State private var showingFocus = false
 
     /// 科目顯示名稱設定（保守版科目可設定）：空字串 = 用預設名。
     /// 每日分鐘數牽動計時與紀錄語意，這版先固定各 60 分鐘。
@@ -557,8 +561,23 @@ struct ContentView: View {
                 if let subject = nextSubject, runningSubject == nil, !isRestDayToday {
                     Button {
                         start(subject)
+                        showingFocus = true
                     } label: {
                         Label("開始\(name(for: subject))", systemImage: "play.fill")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                }
+
+                if let running = runningSubject {
+                    Button {
+                        showingFocus = true
+                    } label: {
+                        Label("進入專注模式（\(name(for: running))計時中）",
+                              systemImage: "moon.stars.fill")
                             .font(.headline)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 6)
@@ -837,6 +856,29 @@ struct ContentView: View {
         }
     }
 
+
+    // MARK: - 專注模式
+
+    /// 全螢幕專注：大字倒數＋進度環，只留暫停／繼續與離開。
+    /// 離開不停止計時；一科完成時直接在裡面換下一科。
+    private var focusCover: some View {
+        let subject = runningSubject ?? nextSubject ?? (calculusFirst ? .calculus : .linearAlgebra)
+        let remainingSeconds = remaining(for: subject)
+        let finished = remainingSeconds == 0 && runningSubject == nil
+        return FocusView(
+            subjectName: name(for: subject),
+            remainingSeconds: remainingSeconds,
+            isRunning: runningSubject == subject,
+            isFinished: finished,
+            nextSubjectName: finished ? nextSubject.map { name(for: $0) } : nil,
+            onToggle: { toggle(subject) },
+            onStartNext: {
+                if let next = nextSubject { start(next) }
+            },
+            onExit: { showingFocus = false }
+        )
+    }
+
     var body: some View {
         TabView {
             todayTab
@@ -851,6 +893,7 @@ struct ContentView: View {
                 .tabItem { Label("空間", systemImage: "square.grid.2x2.fill") }
         }
         .sheet(isPresented: $showingSettings) { settingsSheet }
+        .fullScreenCover(isPresented: $showingFocus) { focusCover }
         .onAppear { loadRecords() }
         .onReceive(timer) { _ in tick() }
         .onChange(of: calculusRemaining) { _, _ in saveToday() }
@@ -929,6 +972,114 @@ private struct SpaceLinkRow: View {
                 Button("變更連結") { editing = true }
                     .font(.caption)
             }
+        }
+    }
+}
+
+/// 專注模式畫面：深色底、大字倒數、進度環，手機放旁邊不分心。
+/// 顯示期間螢幕常亮（iOS），離開時恢復系統自動鎖定。
+private struct FocusView: View {
+    let subjectName: String
+    let remainingSeconds: Int
+    let isRunning: Bool
+    let isFinished: Bool
+    let nextSubjectName: String?
+    let onToggle: () -> Void
+    let onStartNext: () -> Void
+    let onExit: () -> Void
+
+    private var timeText: String {
+        String(format: "%02d:%02d", remainingSeconds / 60, remainingSeconds % 60)
+    }
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            VStack(spacing: 28) {
+                HStack {
+                    Spacer()
+                    Button {
+                        onExit()
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.title2)
+                            .foregroundStyle(.gray)
+                    }
+                    .accessibilityLabel("離開專注模式，計時繼續")
+                }
+
+                Spacer()
+
+                Label(subjectName, systemImage: "moon.stars.fill")
+                    .font(.title3)
+                    .foregroundStyle(.gray)
+
+                ZStack {
+                    Circle()
+                        .stroke(Color.white.opacity(0.12), lineWidth: 10)
+                    Circle()
+                        .trim(from: 0, to: max(0.001, Double(3600 - remainingSeconds) / 3600))
+                        .stroke(Color.indigo,
+                                style: StrokeStyle(lineWidth: 10, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                        .animation(.linear(duration: 1), value: remainingSeconds)
+                    Text(isFinished ? "完成" : timeText)
+                        .font(.system(size: 64, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(.white)
+                }
+                .frame(width: 260, height: 260)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(isFinished
+                    ? "\(subjectName)完成"
+                    : "\(subjectName)剩餘 \(remainingSeconds / 60) 分 \(remainingSeconds % 60) 秒")
+
+                if isFinished, let next = nextSubjectName {
+                    Button {
+                        onStartNext()
+                    } label: {
+                        Label("開始\(next)", systemImage: "play.fill")
+                            .font(.headline)
+                            .padding(.horizontal, 28)
+                            .padding(.vertical, 10)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                } else if isFinished {
+                    Label("今日兩科都完成了", systemImage: "checkmark.circle.fill")
+                        .font(.headline)
+                        .foregroundStyle(.green)
+                    Button("回到今日頁") { onExit() }
+                        .buttonStyle(.bordered)
+                        .tint(.white)
+                } else {
+                    Button {
+                        onToggle()
+                    } label: {
+                        Label(isRunning ? "暫停" : "繼續",
+                              systemImage: isRunning ? "pause.fill" : "play.fill")
+                            .font(.headline)
+                            .padding(.horizontal, 28)
+                            .padding(.vertical, 10)
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(.white)
+                    .controlSize(.large)
+                }
+
+                Spacer()
+            }
+            .padding()
+        }
+        .onAppear {
+            #if os(iOS)
+            UIApplication.shared.isIdleTimerDisabled = true
+            #endif
+        }
+        .onDisappear {
+            #if os(iOS)
+            UIApplication.shared.isIdleTimerDisabled = false
+            #endif
         }
     }
 }
