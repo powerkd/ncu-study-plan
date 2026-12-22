@@ -492,7 +492,7 @@ struct ContentView: View {
                 .trim(from: 0, to: max(0.001, min(1, fraction)))
                 .stroke(color, style: StrokeStyle(lineWidth: 14, lineCap: .round))
                 .rotationEffect(.degrees(-90))
-                .animation(.easeInOut(duration: 0.4), value: fraction)
+                .animation(.spring(response: 0.6, dampingFraction: 0.85), value: fraction)
         }
         .frame(width: size, height: size)
     }
@@ -565,6 +565,9 @@ struct ContentView: View {
                             Text("\(studiedSeconds / 60)")
                                 .font(.system(size: 44, weight: .bold, design: .rounded))
                                 .monospacedDigit()
+                                .contentTransition(.numericText())
+                                .animation(.spring(response: 0.5, dampingFraction: 0.9),
+                                           value: studiedSeconds / 60)
                             Text("/ 120 分鐘")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
@@ -588,34 +591,6 @@ struct ContentView: View {
                 .padding(.vertical, 8)
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("今日已讀 \(studiedSeconds / 60) 分鐘，共 120 分鐘。\(countdownText)")
-
-                if let subject = nextSubject, runningSubject == nil, !isRestDayToday {
-                    Button {
-                        start(subject)
-                        showingFocus = true
-                    } label: {
-                        Label("開始\(name(for: subject))", systemImage: "play.fill")
-                            .font(.headline)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 6)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                }
-
-                if let running = runningSubject {
-                    Button {
-                        showingFocus = true
-                    } label: {
-                        Label("進入專注模式（\(name(for: running))計時中）",
-                              systemImage: "moon.stars.fill")
-                            .font(.headline)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 6)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                }
 
                 if let point = dailyWeakPoint {
                     HStack(alignment: .top, spacing: 10) {
@@ -696,10 +671,52 @@ struct ContentView: View {
                 .padding(.horizontal, 4)
 
             }
-            .padding()
+            .padding(.horizontal, 20)
+            .padding(.vertical)
         }
+        .safeAreaInset(edge: .bottom) { todayBottomBar }
     }
 
+
+
+    /// 今日頁底部固定主要動作：開始／進入專注，拇指好按。
+    @ViewBuilder
+    private var todayBottomBar: some View {
+        if (nextSubject != nil && runningSubject == nil && !isRestDayToday)
+            || runningSubject != nil {
+            VStack(spacing: 0) {
+                if let subject = nextSubject, runningSubject == nil, !isRestDayToday {
+                    Button {
+                        start(subject)
+                        showingFocus = true
+                    } label: {
+                        Label("開始\(name(for: subject))", systemImage: "play.fill")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6)
+                    }
+                    .buttonStyle(PressableProminentStyle())
+                }
+
+                if let running = runningSubject {
+                    Button {
+                        showingFocus = true
+                    } label: {
+                        Label("進入專注模式（\(name(for: running))計時中）",
+                              systemImage: "moon.stars.fill")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6)
+                    }
+                    .buttonStyle(PressableProminentStyle())
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 10)
+            .padding(.bottom, 6)
+            .background(.ultraThinMaterial)
+        }
+    }
 
     /// 分頁標題列：標題＋設定齒輪，各分頁一致。
     private func tabHeader(_ title: String) -> some View {
@@ -1124,8 +1141,7 @@ private struct FocusView: View {
                             .padding(.horizontal, 28)
                             .padding(.vertical, 10)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(PressableProminentStyle())
                 } else if isFinished {
                     Label("今日兩科都完成了", systemImage: "checkmark.circle.fill")
                         .font(.headline)
@@ -1176,5 +1192,18 @@ private extension View {
         #else
         self.sheet(isPresented: isPresented, content: content)
         #endif
+    }
+}
+
+/// 主要按鈕：靛藍膠囊＋按壓縮放回饋。
+struct PressableProminentStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(.white)
+            .padding(.vertical, 14)
+            .background(Color.indigo, in: RoundedRectangle(cornerRadius: 16))
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .animation(.spring(response: 0.3, dampingFraction: 0.7),
+                       value: configuration.isPressed)
     }
 }

@@ -53,6 +53,7 @@ struct SubjectCard: View {
                         .font(.title3)
                         .fontWeight(.semibold)
                         .monospacedDigit()
+                        .contentTransition(.numericText())
                         .accessibilityLabel(
                             "\(title)剩餘 \(remainingSeconds / 60) 分 \(remainingSeconds % 60) 秒")
                     Button {
