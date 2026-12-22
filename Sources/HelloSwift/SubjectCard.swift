@@ -8,6 +8,7 @@ struct SubjectCard: View {
     let subtitle: String
     let systemImage: String
     let progressPlaceholder: String
+    var accent: Color = .indigo
     let remainingSeconds: Int
     let isRunning: Bool
     @Binding var progress: String
@@ -27,7 +28,7 @@ struct SubjectCard: View {
             HStack(spacing: 12) {
                 Image(systemName: systemImage)
                     .font(.title3)
-                    .foregroundStyle(.indigo)
+                    .foregroundStyle(accent)
                     .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 1) {
@@ -77,12 +78,17 @@ struct SubjectCard: View {
 
             ProgressView(value: Double(totalSeconds - remainingSeconds),
                          total: Double(totalSeconds))
+                .tint(accent)
                 .accessibilityLabel("\(title)已讀進度")
                 .accessibilityValue("已讀 \((totalSeconds - remainingSeconds) / 60) 分鐘")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
         .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 20))
+        .overlay {
+            RoundedRectangle(cornerRadius: 20)
+                .stroke(Color.white.opacity(0.18), lineWidth: 1)
+        }
     }
 }
 

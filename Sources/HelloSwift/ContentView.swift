@@ -27,6 +27,7 @@ struct ContentView: View {
     @AppStorage("githubSpaceURL") private var githubSpaceURL = ""
     @AppStorage("festivalSpaceURL") private var festivalSpaceURL = ""
     @Environment(\.openURL) private var openURL
+    @Environment(\.colorScheme) private var colorScheme
 
     /// 今日拆段（簡化版）：開關＋兩段自填文字，只影響今天顯示，不保存。
     @State private var splitEnabled = false
@@ -396,6 +397,7 @@ struct ContentView: View {
                     subtitle: "60 分鐘",
                     systemImage: "function",
                     progressPlaceholder: "目前進度，如 Stewart 11.8",
+                    accent: .indigo,
                     remainingSeconds: calculusRemaining,
                     isRunning: runningSubject == .calculus,
                     progress: $calculusProgress,
@@ -409,6 +411,7 @@ struct ContentView: View {
                     subtitle: "60 分鐘",
                     systemImage: "square.grid.3x3.fill",
                     progressPlaceholder: "目前進度，如 第 2 章 p.28",
+                    accent: .orange,
                     remainingSeconds: linearAlgebraRemaining,
                     isRunning: runningSubject == .linearAlgebra,
                     progress: $linearAlgebraProgress,
@@ -494,6 +497,40 @@ struct ContentView: View {
         .frame(width: size, height: size)
     }
 
+
+    // MARK: - 夜訊主題（夜空漸層＋星點；淺色是清晨版）
+
+    private var nightBackground: some View {
+        ZStack {
+            LinearGradient(
+                colors: colorScheme == .dark
+                    ? [Color(red: 0.04, green: 0.06, blue: 0.16),
+                       Color(red: 0.10, green: 0.13, blue: 0.32),
+                       Color(red: 0.16, green: 0.12, blue: 0.30)]
+                    : [Color(red: 0.93, green: 0.95, blue: 1.00),
+                       Color(red: 0.98, green: 0.96, blue: 0.99),
+                       Color(red: 1.00, green: 0.97, blue: 0.92)],
+                startPoint: .top, endPoint: .bottom)
+            if colorScheme == .dark {
+                Canvas { context, size in
+                    for i in 0..<80 {
+                        let x = (sin(Double(i) * 12.9898) * 43758.5453)
+                            .truncatingRemainder(dividingBy: 1)
+                        let y = (sin(Double(i) * 78.233) * 12543.123)
+                            .truncatingRemainder(dividingBy: 1)
+                        let px = abs(x) * size.width
+                        let py = abs(y) * size.height
+                        let r = i % 5 == 0 ? 1.6 : 0.9
+                        context.fill(
+                            Path(ellipseIn: CGRect(x: px, y: py, width: r, height: r)),
+                            with: .color(.white.opacity(i % 3 == 0 ? 0.55 : 0.28)))
+                    }
+                }
+            }
+        }
+        .ignoresSafeArea()
+    }
+
     // MARK: - 分頁
 
     /// 今日：打開第一眼，只放今天要做的事。
@@ -503,8 +540,7 @@ struct ContentView: View {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(dateTitle)
-                            .font(.largeTitle)
-                            .fontWeight(.bold)
+                            .font(.system(size: 32, weight: .bold, design: .rounded))
                     }
                     Spacer()
                     Button {
@@ -527,8 +563,7 @@ struct ContentView: View {
                              color: .orange, size: 124)
                         VStack(spacing: 0) {
                             Text("\(studiedSeconds / 60)")
-                                .font(.largeTitle)
-                                .fontWeight(.bold)
+                                .font(.system(size: 44, weight: .bold, design: .rounded))
                                 .monospacedDigit()
                             Text("/ 120 分鐘")
                                 .font(.caption)
@@ -670,8 +705,7 @@ struct ContentView: View {
     private func tabHeader(_ title: String) -> some View {
         HStack {
             Text(title)
-                .font(.largeTitle)
-                .fontWeight(.bold)
+                .font(.system(size: 32, weight: .bold, design: .rounded))
             Spacer()
             Button {
                 showingSettings = true
@@ -915,14 +949,19 @@ struct ContentView: View {
     var body: some View {
         TabView {
             todayTab
+                .background { nightBackground }
                 .tabItem { Label("今日", systemImage: "sun.max.fill") }
             scheduleTab
+                .background { nightBackground }
                 .tabItem { Label("班表", systemImage: "calendar.badge.clock") }
             statsTab
+                .background { nightBackground }
                 .tabItem { Label("統計", systemImage: "chart.bar.fill") }
             examTab
+                .background { nightBackground }
                 .tabItem { Label("備考", systemImage: "graduationcap.fill") }
             spacesTab
+                .background { nightBackground }
                 .tabItem { Label("空間", systemImage: "square.grid.2x2.fill") }
         }
         .sheet(isPresented: $showingSettings) { settingsSheet }
@@ -950,6 +989,7 @@ struct ContentView: View {
             if startReminderEnabled { saveWeeklySchedule() }
         }
         .sensoryFeedback(.success, trigger: completionCount)
+        .sensoryFeedback(.impact(weight: .light), trigger: runningSubject == nil)
     }
 }
 
@@ -961,6 +1001,7 @@ private struct SpaceLinkRow: View {
     @Binding var urlText: String
     @State private var editing = false
     @Environment(\.openURL) private var openURL
+    @Environment(\.colorScheme) private var colorScheme
 
     private var trimmed: String {
         urlText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1031,7 +1072,10 @@ private struct FocusView: View {
 
     var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
+            LinearGradient(colors: [Color(red: 0.03, green: 0.04, blue: 0.12),
+                                    Color(red: 0.10, green: 0.12, blue: 0.30)],
+                           startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
             VStack(spacing: 28) {
                 HStack {
                     Spacer()
