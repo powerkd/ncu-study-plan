@@ -13,6 +13,7 @@ struct ExamView: View {
     @Binding var linearAlgebraNameSetting: String
 
     @AppStorage("weakPoints") private var weakPointsJSON = "[]"
+    @State private var showingAllMilestones = false
     @State private var weakPoints: [WeakPoint] = []
     @State private var newWeakSubjectIndex = 0
     @State private var newWeakText = ""
@@ -172,20 +173,13 @@ struct ExamView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("備考內容")
-                .font(.headline)
-
             milestoneSection
             Divider()
             weakPointSection
             Divider()
             examSection
-            Divider()
-            subjectNameSection
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding()
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
         .onAppear { loadData() }
     }
 
@@ -212,6 +206,7 @@ struct ExamView: View {
                         .monospacedDigit()
                 }
             }
+            DisclosureGroup("全部里程碑", isExpanded: $showingAllMilestones) {
             ForEach(milestones) { milestone in
                 HStack(spacing: 6) {
                     Image(systemName: milestone.daysLeft < 0
@@ -232,6 +227,8 @@ struct ExamView: View {
                 .foregroundStyle(milestone.daysLeft < 0
                                  ? Color.secondary : Color.primary)
             }
+            }
+            .font(.caption)
         }
     }
 
@@ -253,7 +250,7 @@ struct ExamView: View {
                     .buttonStyle(.borderedProminent)
             }
             if weakPoints.isEmpty {
-                Text("還沒有弱點紀錄。讀書或寫考卷時發現常犯的錯，記在這裡，讀之前先看一眼。")
+                Text("還沒有弱點紀錄")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else {
@@ -314,9 +311,6 @@ struct ExamView: View {
                 Button("新增") { addExamScore() }
                     .buttonStyle(.borderedProminent)
             }
-            Text("日期自動記今天")
-                .font(.caption)
-                .foregroundStyle(.secondary)
 
             if examScores.count >= 2 {
                 Chart(examPoints) { point in
@@ -371,20 +365,4 @@ struct ExamView: View {
         }
     }
 
-    private var subjectNameSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("科目名稱設定")
-                .font(.subheadline)
-                .fontWeight(.semibold)
-            TextField("第一科名稱（預設：微積分）", text: $calculusNameSetting)
-                .textFieldStyle(.roundedBorder)
-                .autocorrectionDisabled()
-            TextField("第二科名稱（預設：線性代數）", text: $linearAlgebraNameSetting)
-                .textFieldStyle(.roundedBorder)
-                .autocorrectionDisabled()
-            Text("留空就用預設名稱。改名會套用到卡片、順序文字與通知；每日各 60 分鐘目前固定，之後版本再開放調整。")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-    }
 }

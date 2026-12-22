@@ -690,11 +690,6 @@ struct ContentView: View {
             VStack(spacing: 14) {
                 tabHeader("班表")
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("每週班表")
-                        .font(.headline)
-                    Text("打工日 23:00–01:00 讀，沒打工 20:00–22:00 讀")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
                     HStack(spacing: 6) {
                         ForEach(0..<7, id: \.self) { index in
                             Button {
@@ -724,42 +719,13 @@ struct ContentView: View {
                             .accessibilityLabel("週\(["一", "二", "三", "四", "五", "六", "日"][index])\(weeklySchedule[index] ? "打工" : "沒打工")，點按切換")
                         }
                     }
-                    Text("點日期格切換打工／沒打工，綠框是今天")
+                    Text("點日期格切換，綠框是今天。打工日 23:00 讀，沒打工 20:00 讀")
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    Divider()
                     Toggle("開始提醒通知", isOn: $startReminderEnabled)
-                    Text("開啟後，每週依班表在開始時間提醒（打工日 23:00、沒打工 20:00）")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding()
-                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
 
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("本週讀書時段")
-                        .font(.headline)
-                    ForEach(0..<7, id: \.self) { index in
-                        HStack {
-                            Text("週\(["一", "二", "三", "四", "五", "六", "日"][index])")
-                                .fontWeight(index == todayScheduleIndex ? .bold : .regular)
-                            if index == todayScheduleIndex {
-                                Text("今天")
-                                    .font(.caption)
-                                    .foregroundStyle(.green)
-                            }
-                            Spacer()
-                            Text(weeklySchedule[index] ? "23:00–01:00" : "20:00–22:00")
-                                .foregroundStyle(.secondary)
-                                .monospacedDigit()
-                        }
-                        .font(.subheadline)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding()
-                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
             }
             .padding()
         }
@@ -771,8 +737,6 @@ struct ContentView: View {
             VStack(spacing: 14) {
                 tabHeader("統計")
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("近 7 天")
-                        .font(.headline)
                     Chart(lastSevenDays) { day in
                         BarMark(x: .value("星期", day.label),
                                 y: .value("分鐘", day.minutes))
@@ -783,9 +747,6 @@ struct ContentView: View {
                     .chartYScale(domain: 0...120)
                     .frame(height: 160)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding()
-                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
 
                 StatsView(records: records,
                           restDaySet: restDaySet,
@@ -817,9 +778,7 @@ struct ContentView: View {
             VStack(spacing: 14) {
                 tabHeader("空間")
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Muse 空間")
-                        .font(.headline)
-                    Text("在 Muse app 打開空間 → 分享 → 複製公開連結，貼到下面，之後一鍵開啟")
+                    Text("貼上公開連結，之後一鍵開啟")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     SpaceLinkRow(title: "通訊研究所備考空間",
@@ -836,8 +795,6 @@ struct ContentView: View {
                                  urlText: $festivalSpaceURL)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding()
-                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
 
             }
             .padding()

@@ -12,6 +12,7 @@ struct StatsView: View {
     let onImport: (BackupData) -> Void
 
     /// 顯示哪個月：0 = 本月、-1 = 上月、1 = 下月。
+    @State private var showingBackup = false
     @State private var monthOffset = 0
     @State private var importText = ""
     @State private var importMessage: String?
@@ -128,9 +129,6 @@ struct StatsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("統計與備份")
-                .font(.headline)
-
             if totalStudiedSeconds == 0 {
                 Label("今晚讀完第一科，這裡就會亮起來", systemImage: "moon.stars.fill")
                     .font(.subheadline)
@@ -152,14 +150,16 @@ struct StatsView: View {
             monthStats
             completionRow
 
-            Divider()
-            exportSection
-            Divider()
-            importSection
+            DisclosureGroup("備份", isExpanded: $showingBackup) {
+                VStack(alignment: .leading, spacing: 16) {
+                    exportSection
+                    importSection
+                }
+                .padding(.top, 8)
+            }
+            .font(.subheadline)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding()
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
     }
 
     private var monthHeader: some View {
@@ -204,9 +204,6 @@ struct StatsView: View {
                     }
                 }
             }
-            Text("顏色越深讀越久（滿 120 分鐘最深），灰底「休」是休息日")
-                .font(.caption)
-                .foregroundStyle(.secondary)
         }
     }
 
