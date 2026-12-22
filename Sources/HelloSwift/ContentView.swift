@@ -893,7 +893,7 @@ struct ContentView: View {
                 .tabItem { Label("空間", systemImage: "square.grid.2x2.fill") }
         }
         .sheet(isPresented: $showingSettings) { settingsSheet }
-        .fullScreenCover(isPresented: $showingFocus) { focusCover }
+        .focusPresentation(isPresented: $showingFocus) { focusCover }
         .onAppear { loadRecords() }
         .onReceive(timer) { _ in tick() }
         .onChange(of: calculusRemaining) { _, _ in saveToday() }
@@ -1081,5 +1081,19 @@ private struct FocusView: View {
             UIApplication.shared.isIdleTimerDisabled = false
             #endif
         }
+    }
+}
+
+/// 專注模式呈現：iOS 全螢幕覆蓋；macOS（CI 建置）退回 sheet，
+/// 因為 fullScreenCover 在 macOS 不存在。
+private extension View {
+    @ViewBuilder
+    func focusPresentation<Content: View>(isPresented: Binding<Bool>,
+                                          @ViewBuilder content: @escaping () -> Content) -> some View {
+        #if os(iOS)
+        self.fullScreenCover(isPresented: isPresented, content: content)
+        #else
+        self.sheet(isPresented: isPresented, content: content)
+        #endif
     }
 }
