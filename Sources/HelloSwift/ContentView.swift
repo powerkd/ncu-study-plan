@@ -404,35 +404,6 @@ struct ContentView: View {
                     onAdjust: { adjust(.linearAlgebra, by: $0) })
     }
 
-    /// 一列 Muse 空間連結：貼上公開連結後，右邊按鈕一鍵用瀏覽器開啟。
-    private func spaceLinkRow(title: String,
-                              systemImage: String,
-                              urlText: Binding<String>) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Label(title, systemImage: systemImage)
-                    .font(.subheadline)
-                Spacer()
-                Button("開啟") {
-                    if let url = URL(string: urlText.wrappedValue
-                        .trimmingCharacters(in: .whitespacesAndNewlines)) {
-                        openURL(url)
-                    }
-                }
-                .buttonStyle(.bordered)
-                .font(.subheadline)
-                .disabled(URL(string: urlText.wrappedValue
-                    .trimmingCharacters(in: .whitespacesAndNewlines))?.scheme == nil)
-                .accessibilityLabel("開啟\(title)")
-            }
-            TextField("貼上公開連結 https://…", text: urlText)
-                .textFieldStyle(.roundedBorder)
-                .font(.caption)
-                .autocorrectionDisabled()
-                .noAutocapitalization()
-        }
-    }
-
     // MARK: - 分頁
 
     /// 今日：打開第一眼，只放今天要做的事。
@@ -656,16 +627,16 @@ struct ContentView: View {
                     Text("在 Muse app 打開空間 → 分享 → 複製公開連結，貼到下面，之後一鍵開啟")
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    spaceLinkRow(title: "通訊研究所備考空間",
+                    SpaceLinkRow(title: "通訊研究所備考空間",
                                  systemImage: "graduationcap.fill",
                                  urlText: $prepSpaceURL)
-                    spaceLinkRow(title: "班表＋讀書時段儀表板",
+                    SpaceLinkRow(title: "班表＋讀書時段儀表板",
                                  systemImage: "calendar.badge.clock",
                                  urlText: $scheduleSpaceURL)
-                    spaceLinkRow(title: "GitHub 開源收藏",
+                    SpaceLinkRow(title: "GitHub 開源收藏",
                                  systemImage: "star.fill",
                                  urlText: $githubSpaceURL)
-                    spaceLinkRow(title: "FestivalRadar",
+                    SpaceLinkRow(title: "FestivalRadar",
                                  systemImage: "music.note.list",
                                  urlText: $festivalSpaceURL)
                 }
@@ -724,5 +695,65 @@ struct ContentView: View {
             if startReminderEnabled { saveWeeklySchedule() }
         }
         .sensoryFeedback(.success, trigger: completionCount)
+    }
+}
+
+/// 一列 Muse 空間連結：貼上公開連結後存進 AppStorage，之後每次打開都在；
+/// 已設定時欄位收起顯示「已連結」，按「變更」才重新展開編輯。
+private struct SpaceLinkRow: View {
+    let title: String
+    let systemImage: String
+    @Binding var urlText: String
+    @State private var editing = false
+    @Environment(\.openURL) private var openURL
+
+    private var trimmed: String {
+        urlText.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var url: URL? {
+        guard let candidate = URL(string: trimmed),
+              candidate.scheme == "https" || candidate.scheme == "http" else {
+            return nil
+        }
+        return candidate
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Label(title, systemImage: systemImage)
+                    .font(.subheadline)
+                if url != nil && !editing {
+                    Label("已連結", systemImage: "checkmark.circle.fill")
+                        .font(.caption)
+                        .foregroundStyle(.green)
+                }
+                Spacer()
+                Button("開啟") {
+                    if let url { openURL(url) }
+                }
+                .buttonStyle(.bordered)
+                .font(.subheadline)
+                .disabled(url == nil)
+                .accessibilityLabel("開啟\(title)")
+            }
+            if url == nil || editing {
+                HStack(spacing: 8) {
+                    TextField("貼上公開連結 https://…", text: $urlText)
+                        .textFieldStyle(.roundedBorder)
+                        .font(.caption)
+                        .autocorrectionDisabled()
+                        .noAutocapitalization()
+                    if editing {
+                        Button("完成") { editing = false }
+                            .font(.caption)
+                    }
+                }
+            } else {
+                Button("變更連結") { editing = true }
+                    .font(.caption)
+            }
+        }
     }
 }
