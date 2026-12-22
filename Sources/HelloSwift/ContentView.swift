@@ -18,6 +18,11 @@ struct ContentView: View {
     /// HelloSwiftApp 讀同一個 key 套用 preferredColorScheme。
     @AppStorage("appearanceMode") private var appearanceMode = "system"
 
+    /// Muse 空間連結（在 Muse app 裡把空間分享成公開連結後貼進來）。
+    @AppStorage("prepSpaceURL") private var prepSpaceURL = ""
+    @AppStorage("scheduleSpaceURL") private var scheduleSpaceURL = ""
+    @Environment(\.openURL) private var openURL
+
     /// 今日拆段（簡化版）：開關＋兩段自填文字，只影響今天顯示，不保存。
     @State private var splitEnabled = false
     @State private var splitFirstText = ""
@@ -397,6 +402,35 @@ struct ContentView: View {
                     onAdjust: { adjust(.linearAlgebra, by: $0) })
     }
 
+    /// 一列 Muse 空間連結：貼上公開連結後，右邊按鈕一鍵用瀏覽器開啟。
+    private func spaceLinkRow(title: String,
+                              systemImage: String,
+                              urlText: Binding<String>) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Label(title, systemImage: systemImage)
+                    .font(.subheadline)
+                Spacer()
+                Button("開啟") {
+                    if let url = URL(string: urlText.wrappedValue
+                        .trimmingCharacters(in: .whitespacesAndNewlines)) {
+                        openURL(url)
+                    }
+                }
+                .buttonStyle(.bordered)
+                .font(.subheadline)
+                .disabled(URL(string: urlText.wrappedValue
+                    .trimmingCharacters(in: .whitespacesAndNewlines))?.scheme == nil)
+                .accessibilityLabel("開啟\(title)")
+            }
+            TextField("貼上公開連結 https://…", text: urlText)
+                .textFieldStyle(.roundedBorder)
+                .font(.caption)
+                .autocorrectionDisabled()
+                .noAutocapitalization()
+        }
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
@@ -564,6 +598,23 @@ struct ContentView: View {
                          linearAlgebraName: linearAlgebraName,
                          calculusNameSetting: $calculusNameSetting,
                          linearAlgebraNameSetting: $linearAlgebraNameSetting)
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Muse 空間")
+                        .font(.headline)
+                    Text("在 Muse app 打開空間 → 分享 → 複製公開連結，貼到下面，之後一鍵開啟")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    spaceLinkRow(title: "通訊研究所備考空間",
+                                 systemImage: "graduationcap.fill",
+                                 urlText: $prepSpaceURL)
+                    spaceLinkRow(title: "班表＋讀書時段儀表板",
+                                 systemImage: "calendar.badge.clock",
+                                 urlText: $scheduleSpaceURL)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding()
+                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
             }
             .padding()
         }
