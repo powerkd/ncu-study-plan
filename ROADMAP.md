@@ -75,3 +75,10 @@
 - [x] CI：GitHub Actions 跑編譯與測試（macos-15 runner，push／PR 觸發 swift build + swift test）
 - [ ] SwiftData 遷移：紀錄量變大後，從 `@AppStorage` JSON 換成 SwiftData（待裝機後評估）
 - [x] 計時器狀態在卡片對調順序時會重置 `isRunning`：v1.2 已把運行狀態提升到 ContentView，SubjectCard 改純顯示，對調順序不再中斷計時
+
+## v2 每日使用版（2026-12-22 起）
+- [x] 五分頁：今日／班表／統計／備考／空間（空間含 Muse 空間連結與外觀設定）
+- [ ] 今日主畫面強化：日期問候、里程碑倒數、開始第一科大按鈕
+- [ ] 專注模式全螢幕計時
+- [ ] 每日回顧結算卡＋一句心得
+- [ ] 弱點每日複習抽卡

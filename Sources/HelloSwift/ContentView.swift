@@ -21,6 +21,8 @@ struct ContentView: View {
     /// Muse 空間連結（在 Muse app 裡把空間分享成公開連結後貼進來）。
     @AppStorage("prepSpaceURL") private var prepSpaceURL = ""
     @AppStorage("scheduleSpaceURL") private var scheduleSpaceURL = ""
+    @AppStorage("githubSpaceURL") private var githubSpaceURL = ""
+    @AppStorage("festivalSpaceURL") private var festivalSpaceURL = ""
     @Environment(\.openURL) private var openURL
 
     /// 今日拆段（簡化版）：開關＋兩段自填文字，只影響今天顯示，不保存。
@@ -431,7 +433,10 @@ struct ContentView: View {
         }
     }
 
-    var body: some View {
+    // MARK: - 分頁
+
+    /// 今日：打開第一眼，只放今天要做的事。
+    private var todayTab: some View {
         ScrollView {
             VStack(spacing: 14) {
                 VStack(spacing: 8) {
@@ -445,14 +450,6 @@ struct ContentView: View {
                     Text("每天 2 小時，\(calculusName)＋\(linearAlgebraName)")
                         .foregroundStyle(.secondary)
                 }
-
-                Picker("外觀", selection: $appearanceMode) {
-                    Label("跟隨系統", systemImage: "circle.lefthalf.filled").tag("system")
-                    Label("淺色", systemImage: "sun.max.fill").tag("light")
-                    Label("深色", systemImage: "moon.fill").tag("dark")
-                }
-                .pickerStyle(.segmented)
-                .accessibilityLabel("外觀模式")
 
                 Picker("今天", selection: $workOverride) {
                     Text("依班表").tag(0)
@@ -547,24 +544,15 @@ struct ContentView: View {
                     linearAlgebraCard
                     calculusCard
                 }
+            }
+            .padding()
+        }
+    }
 
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("近 7 天")
-                        .font(.headline)
-                    Chart(lastSevenDays) { day in
-                        BarMark(x: .value("星期", day.label),
-                                y: .value("分鐘", day.minutes))
-                            .foregroundStyle(day.isRestDay ? Color.gray
-                                             : day.isToday ? Color.green
-                                             : Color.accentColor)
-                    }
-                    .chartYScale(domain: 0...120)
-                    .frame(height: 160)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding()
-                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
-
+    /// 班表：每週設定一次，今晚時段自動判定。
+    private var scheduleTab: some View {
+        ScrollView {
+            VStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("每週班表")
                         .font(.headline)
@@ -588,17 +576,80 @@ struct ContentView: View {
                 .padding()
                 .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
 
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("本週讀書時段")
+                        .font(.headline)
+                    ForEach(0..<7, id: \.self) { index in
+                        HStack {
+                            Text("週\(["一", "二", "三", "四", "五", "六", "日"][index])")
+                                .fontWeight(index == todayScheduleIndex ? .bold : .regular)
+                            if index == todayScheduleIndex {
+                                Text("今天")
+                                    .font(.caption)
+                                    .foregroundStyle(.green)
+                            }
+                            Spacer()
+                            Text(weeklySchedule[index] ? "23:00–01:00" : "20:00–22:00")
+                                .foregroundStyle(.secondary)
+                                .monospacedDigit()
+                        }
+                        .font(.subheadline)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding()
+                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
+            }
+            .padding()
+        }
+    }
+
+    /// 統計：近 7 天、月曆熱力圖、備份。
+    private var statsTab: some View {
+        ScrollView {
+            VStack(spacing: 14) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("近 7 天")
+                        .font(.headline)
+                    Chart(lastSevenDays) { day in
+                        BarMark(x: .value("星期", day.label),
+                                y: .value("分鐘", day.minutes))
+                            .foregroundStyle(day.isRestDay ? Color.gray
+                                             : day.isToday ? Color.green
+                                             : Color.accentColor)
+                    }
+                    .chartYScale(domain: 0...120)
+                    .frame(height: 160)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding()
+                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
+
                 StatsView(records: records,
                           restDaySet: restDaySet,
                           calculusName: calculusName,
                           linearAlgebraName: linearAlgebraName,
                           onImport: applyImport)
+            }
+            .padding()
+        }
+    }
 
-                ExamView(calculusName: calculusName,
-                         linearAlgebraName: linearAlgebraName,
-                         calculusNameSetting: $calculusNameSetting,
-                         linearAlgebraNameSetting: $linearAlgebraNameSetting)
+    /// 備考：弱點、考卷、里程碑。
+    private var examTab: some View {
+        ScrollView {
+            ExamView(calculusName: calculusName,
+                     linearAlgebraName: linearAlgebraName,
+                     calculusNameSetting: $calculusNameSetting,
+                     linearAlgebraNameSetting: $linearAlgebraNameSetting)
+                .padding()
+        }
+    }
 
+    /// 空間：Muse 空間連結＋外觀設定。
+    private var spacesTab: some View {
+        ScrollView {
+            VStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Muse 空間")
                         .font(.headline)
@@ -611,12 +662,48 @@ struct ContentView: View {
                     spaceLinkRow(title: "班表＋讀書時段儀表板",
                                  systemImage: "calendar.badge.clock",
                                  urlText: $scheduleSpaceURL)
+                    spaceLinkRow(title: "GitHub 開源收藏",
+                                 systemImage: "star.fill",
+                                 urlText: $githubSpaceURL)
+                    spaceLinkRow(title: "FestivalRadar",
+                                 systemImage: "music.note.list",
+                                 urlText: $festivalSpaceURL)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding()
+                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("外觀")
+                        .font(.headline)
+                    Picker("外觀", selection: $appearanceMode) {
+                        Label("跟隨系統", systemImage: "circle.lefthalf.filled").tag("system")
+                        Label("淺色", systemImage: "sun.max.fill").tag("light")
+                        Label("深色", systemImage: "moon.fill").tag("dark")
+                    }
+                    .pickerStyle(.segmented)
+                    .accessibilityLabel("外觀模式")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding()
                 .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
             }
             .padding()
+        }
+    }
+
+    var body: some View {
+        TabView {
+            todayTab
+                .tabItem { Label("今日", systemImage: "sun.max.fill") }
+            scheduleTab
+                .tabItem { Label("班表", systemImage: "calendar.badge.clock") }
+            statsTab
+                .tabItem { Label("統計", systemImage: "chart.bar.fill") }
+            examTab
+                .tabItem { Label("備考", systemImage: "graduationcap.fill") }
+            spacesTab
+                .tabItem { Label("空間", systemImage: "square.grid.2x2.fill") }
         }
         .onAppear { loadRecords() }
         .onReceive(timer) { _ in tick() }
