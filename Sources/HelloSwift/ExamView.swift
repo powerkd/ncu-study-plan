@@ -326,6 +326,16 @@ struct ExamView: View {
                     PointMark(x: .value("第幾次", point.index),
                               y: .value("分數", point.score))
                         .foregroundStyle(by: .value("科目", point.subject))
+                    RuleMark(y: .value("平均",
+                                       Double(examScores.reduce(0) { $0 + $1.score })
+                                           / Double(max(1, examScores.count))))
+                        .foregroundStyle(.gray)
+                        .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                        .annotation(position: .top, alignment: .leading) {
+                            Text("平均 \(examScores.reduce(0) { $0 + $1.score } / max(1, examScores.count))")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
                 }
                 .chartYScale(domain: 0...100)
                 .frame(height: 160)

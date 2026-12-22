@@ -121,10 +121,31 @@ struct StatsView: View {
 
     // MARK: - 畫面
 
+    /// 累計總秒數（全部紀錄），統計頁最上面先看到成就。
+    private var totalStudiedSeconds: Int {
+        records.values.reduce(0) { $0 + $1.calculusSeconds + $1.linearAlgebraSeconds }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("統計與備份")
                 .font(.headline)
+
+            if totalStudiedSeconds == 0 {
+                Label("今晚讀完第一科，這裡就會亮起來", systemImage: "moon.stars.fill")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(String(format: "%.1f", Double(totalStudiedSeconds) / 3600))
+                        .font(.system(size: 40, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                    Text("小時累計")
+                        .foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("累計讀書 \(totalStudiedSeconds / 3600) 小時 \(totalStudiedSeconds % 3600 / 60) 分鐘")
+            }
 
             monthHeader
             heatmap

@@ -54,6 +54,8 @@ struct ContentView: View {
     @AppStorage("weakPoints") private var weakPointsJSON = "[]"
     @State private var showingSettings = false
     @State private var showingFocus = false
+    /// 首次開啟引導，只出現一次。
+    @AppStorage("hasOnboarded") private var hasOnboarded = false
 
     /// 科目顯示名稱設定（保守版科目可設定）：空字串 = 用預設名。
     /// 每日分鐘數牽動計時與紀錄語意，這版先固定各 60 分鐘。
@@ -684,23 +686,68 @@ struct ContentView: View {
         }
     }
 
+
+    /// 分頁標題列：標題＋設定齒輪，各分頁一致。
+    private func tabHeader(_ title: String) -> some View {
+        HStack {
+            Text(title)
+                .font(.largeTitle)
+                .fontWeight(.bold)
+            Spacer()
+            Button {
+                showingSettings = true
+            } label: {
+                Image(systemName: "gearshape.fill")
+                    .font(.title3)
+            }
+            .accessibilityLabel("設定")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     /// 班表：每週設定一次，今晚時段自動判定。
     private var scheduleTab: some View {
         ScrollView {
             VStack(spacing: 14) {
+                tabHeader("班表")
                 VStack(alignment: .leading, spacing: 8) {
                     Text("每週班表")
                         .font(.headline)
                     Text("打工日 23:00–01:00 讀，沒打工 20:00–22:00 讀")
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    ForEach(0..<7, id: \.self) { index in
-                        Toggle("週\(["一", "二", "三", "四", "五", "六", "日"][index])打工",
-                               isOn: Binding(
-                                   get: { weeklySchedule[index] },
-                                   set: { weeklySchedule[index] = $0 }
-                               ))
+                    HStack(spacing: 6) {
+                        ForEach(0..<7, id: \.self) { index in
+                            Button {
+                                weeklySchedule[index].toggle()
+                            } label: {
+                                VStack(spacing: 4) {
+                                    Text(["一", "二", "三", "四", "五", "六", "日"][index])
+                                        .font(.headline)
+                                    Text(weeklySchedule[index] ? "打工" : "休")
+                                        .font(.caption2)
+                                }
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 10)
+                                .background(weeklySchedule[index]
+                                                ? Color.indigo.opacity(0.85)
+                                                : Color.gray.opacity(0.15),
+                                            in: RoundedRectangle(cornerRadius: 10))
+                                .foregroundStyle(weeklySchedule[index] ? .white : .primary)
+                                .overlay {
+                                    if index == todayScheduleIndex {
+                                        RoundedRectangle(cornerRadius: 10)
+                                            .stroke(Color.green, lineWidth: 2)
+                                    }
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("週\(["一", "二", "三", "四", "五", "六", "日"][index])\(weeklySchedule[index] ? "打工" : "沒打工")，點按切換")
+                        }
                     }
+                    Text("點日期格切換打工／沒打工，綠框是今天")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                     Divider()
                     Toggle("開始提醒通知", isOn: $startReminderEnabled)
                     Text("開啟後，每週依班表在開始時間提醒（打工日 23:00、沒打工 20:00）")
@@ -743,6 +790,7 @@ struct ContentView: View {
     private var statsTab: some View {
         ScrollView {
             VStack(spacing: 14) {
+                tabHeader("統計")
                 VStack(alignment: .leading, spacing: 8) {
                     Text("近 7 天")
                         .font(.headline)
@@ -773,11 +821,14 @@ struct ContentView: View {
     /// 備考：弱點、考卷、里程碑。
     private var examTab: some View {
         ScrollView {
+            VStack(spacing: 14) {
+                tabHeader("備考")
             ExamView(calculusName: calculusName,
                      linearAlgebraName: linearAlgebraName,
                      calculusNameSetting: $calculusNameSetting,
                      linearAlgebraNameSetting: $linearAlgebraNameSetting)
-                .padding()
+            }
+            .padding()
         }
     }
 
@@ -785,6 +836,7 @@ struct ContentView: View {
     private var spacesTab: some View {
         ScrollView {
             VStack(spacing: 14) {
+                tabHeader("空間")
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Muse 空間")
                         .font(.headline)
@@ -879,6 +931,39 @@ struct ContentView: View {
         )
     }
 
+
+    /// 首次開啟引導：三件事設定好，之後每天打開就能讀。
+    private var onboardingSheet: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 6) {
+                Label("夜訊", systemImage: "moon.stars.fill")
+                    .font(.largeTitle)
+                    .fontWeight(.bold)
+                Text("夜裡的訊號 · 每天 2 小時，往中央通訊所前進")
+                    .foregroundStyle(.secondary)
+            }
+            Label("到「班表」分頁點日期格設定打工日，今晚時段自動判定",
+                  systemImage: "calendar.badge.clock")
+            Label("到「空間」分頁貼上 Muse 空間公開連結，之後一鍵開啟",
+                  systemImage: "square.grid.2x2.fill")
+            Label("在「班表」或設定開啟開始提醒，到時間通知你開讀",
+                  systemImage: "bell.fill")
+            Spacer()
+            Button {
+                hasOnboarded = true
+            } label: {
+                Text("開始使用")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     var body: some View {
         TabView {
             todayTab
@@ -894,6 +979,10 @@ struct ContentView: View {
         }
         .sheet(isPresented: $showingSettings) { settingsSheet }
         .focusPresentation(isPresented: $showingFocus) { focusCover }
+        .sheet(isPresented: Binding(get: { !hasOnboarded },
+                                    set: { if !$0 { hasOnboarded = true } })) {
+            onboardingSheet
+        }
         .onAppear { loadRecords() }
         .onReceive(timer) { _ in tick() }
         .onChange(of: calculusRemaining) { _, _ in saveToday() }

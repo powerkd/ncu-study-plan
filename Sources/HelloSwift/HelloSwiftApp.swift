@@ -22,6 +22,8 @@ struct HelloSwiftApp: App {
         WindowGroup {
             ContentView()
                 .preferredColorScheme(preferredColorScheme)
+                // 夜訊主題色：靛藍（夜空），全 app 按鈕與選中分頁統一。
+                .tint(.indigo)
         }
     }
 }
